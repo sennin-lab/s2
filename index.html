@@ -1,0 +1,1399 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAFAFD">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="senninai">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<title>senninai</title>
+<style>
+  /* ---------- デザイントークン（Material Design 3 のライト配色） ---------- */
+  :root{
+    --primary:#3F51B5;
+    --on-primary:#FFFFFF;
+    --primary-container:#E0E3FA;
+    --on-primary-container:#141C52;
+    --surface:#FAFAFD;
+    --surface-low:#F4F4F9;
+    --surface-container-high:#F1F1F7;
+    --surface-high:#E8E8F0;
+    --surface-highest:#E0E0EA;
+    --on-surface:#1A1B20;
+    --on-surface-variant:#4A4D59;
+    --outline:#767884;
+    --error:#B3261E;
+    --success:#1E7A46;
+    --warn:#A15C00;
+    --inverse-surface:#2F3036;
+    --inverse-on-surface:#F1F0F7;
+    --shadow-1:0 1px 2px rgba(20,22,40,.14), 0 1px 3px 1px rgba(20,22,40,.08);
+    --shadow-2:0 2px 6px 2px rgba(20,22,40,.10), 0 1px 2px rgba(20,22,40,.20);
+    --std:cubic-bezier(.2,0,0,1);
+    --emph:cubic-bezier(.2,0,0,1);
+    --emph-dec:cubic-bezier(.05,.7,.1,1);
+    --font:"Roboto","Noto Sans JP","Hiragino Sans","Yu Gothic UI",system-ui,sans-serif;
+  }
+
+  *,*::before,*::after{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0; overflow:hidden; background:var(--surface); color:var(--on-surface);
+    font-family:var(--font); font-size:15px; line-height:1.6;
+    -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+  }
+  button,input{ font:inherit; color:inherit; }
+  button{ cursor:pointer; }
+  button:disabled{ cursor:default; }
+  :focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
+  [hidden]{ display:none !important; }
+  svg{ display:block; flex:0 0 auto; }
+
+  .app{
+    height:100vh; height:100dvh; display:flex; flex-direction:column;
+    padding-top:env(safe-area-inset-top);
+    padding-left:env(safe-area-inset-left);
+    padding-right:env(safe-area-inset-right);
+  }
+
+  /* ---------- トップバー ---------- */
+  .app-bar{
+    display:flex; align-items:center; gap:4px; height:64px; padding:0 8px 0 8px;
+    background:var(--surface); transition:box-shadow .3s var(--std);
+  }
+  .app-bar.elevated{ box-shadow:var(--shadow-1); }
+  .app-title{ flex:1; min-width:0; margin:0 0 0 4px; font-size:22px; font-weight:500; letter-spacing:0; }
+
+  .icon-btn{
+    position:relative; width:44px; height:44px; flex:0 0 auto; border:0; border-radius:50%;
+    background:transparent; color:var(--on-surface-variant); display:grid; place-items:center;
+    transition:background .2s var(--std), color .2s, transform .15s var(--emph-dec);
+  }
+  .icon-btn:hover:not(:disabled){ background:rgba(63,81,181,.08); color:var(--on-surface); }
+  .icon-btn:active:not(:disabled){ transform:scale(.92); }
+  .icon-btn:disabled{ opacity:.38; }
+  .icon-btn.small{ width:36px; height:36px; }
+  .icon-btn.small svg{ width:20px; height:20px; }
+
+  /* ---------- 進捗バー（M3 リニア） ---------- */
+  .linear{ position:relative; height:4px; overflow:hidden; background:var(--primary-container); }
+  .linear-bar{ position:absolute; top:0; bottom:0; left:0; width:0; background:var(--primary); transition:width .4s var(--std); }
+  .linear.indeterminate .linear-bar{ width:40%; animation:indet 1.4s var(--std) infinite; }
+  @keyframes indet{ from{ left:-40%; } to{ left:100%; } }
+
+  /* ---------- ツールバー（モード切替・状態） ---------- */
+  .toolbar{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 16px 6px; }
+  .segmented{ display:inline-flex; border:1px solid var(--outline); border-radius:999px; overflow:hidden; }
+  .segmented button{
+    height:36px; padding:0 14px; border:0; background:transparent; color:var(--on-surface-variant);
+    font-size:14px; transition:background .25s var(--std), color .25s;
+  }
+  .segmented button + button{ border-left:1px solid var(--outline); }
+  .segmented button:hover:not(:disabled){ background:rgba(63,81,181,.08); }
+  .segmented button[aria-checked="true"]{ background:var(--primary-container); color:var(--on-primary-container); font-weight:500; }
+  .segmented button:disabled{ opacity:.5; }
+
+  .model-status{ margin-left:auto; display:flex; align-items:center; gap:8px; min-width:0; font-size:13px; color:var(--on-surface-variant); }
+  .model-status #statusText{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .status-dot{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; background:var(--outline); transition:background .3s; }
+  .status-dot.ready{ background:var(--success); }
+  .status-dot.busy{ background:var(--primary); }
+  .status-dot.loading{ background:var(--primary); animation:pulse 1.2s var(--std) infinite; }
+  .status-dot.warn{ background:var(--warn); }
+  .status-dot.error{ background:var(--error); }
+  @keyframes pulse{ 50%{ opacity:.3; } }
+  .text-btn-sm{ height:28px; padding:0 8px; border:0; border-radius:14px; background:transparent; color:var(--primary); font-size:13px; font-weight:500; }
+  .text-btn-sm:hover{ background:rgba(63,81,181,.08); }
+
+  /* ---------- スレッド ---------- */
+  .thread{ flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 8px; }
+  .column{ max-width:760px; margin:0 auto; min-height:100%; display:flex; flex-direction:column; }
+  .thread.is-empty .column{ justify-content:center; }
+  .thread:not(.is-empty) .empty{ display:none; }
+  .thread.is-empty .messages{ display:none; }
+
+  .empty{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:8px; padding:24px 8px; }
+  .empty-icon{
+    width:64px; height:64px; border-radius:20px; display:grid; place-items:center; margin-bottom:8px;
+    background:var(--primary-container); color:var(--on-primary-container);
+    animation:fadeUp .45s var(--emph-dec) both;
+  }
+  .empty h2{ margin:0; font-size:24px; font-weight:500; animation:fadeUp .45s .05s var(--emph-dec) both; }
+  .empty p{ margin:0; max-width:380px; font-size:14px; color:var(--on-surface-variant); animation:fadeUp .45s .1s var(--emph-dec) both; }
+  .chips{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:16px; }
+  .chip{
+    height:34px; padding:0 14px; border-radius:8px; border:1px solid var(--outline); background:var(--surface);
+    font-size:13px; transition:background .2s, transform .2s var(--emph-dec);
+    animation:fadeUp .4s var(--emph-dec) both; animation-delay:calc(var(--i) * 60ms + 150ms);
+  }
+  .chip:hover:not(:disabled){ background:rgba(63,81,181,.08); }
+  .chip:active{ transform:scale(.97); }
+
+  .messages{ display:flex; flex-direction:column; padding-top:8px; }
+  .msg{ display:flex; flex-direction:column; margin:12px 0; animation:msgIn .3s var(--emph-dec) both; }
+  .msg.user{ align-items:flex-end; }
+  .msg.bot{ align-items:flex-start; }
+  .bubble{ max-width:84%; white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere; }
+  .msg.user .bubble{
+    padding:10px 16px; border-radius:20px 20px 4px 20px;
+    background:var(--primary-container); color:var(--on-primary-container);
+  }
+  .msg.bot .bubble{ max-width:100%; padding:4px 2px; font-size:16px; line-height:1.75; }
+  .msg.bot.error .bubble{ color:var(--on-surface-variant); }
+  .msg.streaming .bubble::after{
+    content:""; display:inline-block; width:2px; height:1em; margin-left:2px; vertical-align:-.15em;
+    background:var(--primary); animation:caret 1s steps(1) infinite;
+  }
+  @keyframes caret{ 50%{ opacity:0; } }
+  .msg-foot{ display:flex; align-items:center; gap:6px; min-height:32px; margin-top:0; font-size:13px; color:var(--on-surface-variant); }
+  .msg-foot:empty{ display:none; }
+  .err{ color:var(--error); }
+
+  .typing{ display:inline-flex; gap:6px; padding:10px 2px; }
+  .typing i{ width:7px; height:7px; border-radius:50%; background:var(--outline); animation:bounce 1.2s infinite var(--std); }
+  .typing i:nth-child(2){ animation-delay:.15s; }
+  .typing i:nth-child(3){ animation-delay:.3s; }
+  @keyframes bounce{ 0%,60%,100%{ transform:translateY(0); opacity:.35; } 30%{ transform:translateY(-4px); opacity:1; } }
+
+  /* ---------- 入力欄 ---------- */
+  .composer{ padding:8px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--surface); }
+  .composer-inner{ max-width:760px; margin:0 auto; display:flex; align-items:center; gap:8px; }
+  .field{
+    flex:1; min-width:0; height:56px; padding:0 20px; border:0; border-radius:28px;
+    background:var(--surface-high); font-size:16px; outline:none;
+    transition:box-shadow .2s var(--std), background .2s;
+  }
+  .field::placeholder{ color:var(--on-surface-variant); opacity:.9; }
+  .field:focus{ box-shadow:inset 0 -2px 0 var(--primary); }
+  .field:disabled{ opacity:.6; }
+  .send{
+    width:56px; height:56px; flex:0 0 auto; border:0; border-radius:50%;
+    background:var(--primary); color:var(--on-primary); display:grid; place-items:center; box-shadow:var(--shadow-1);
+    transition:transform .2s var(--emph-dec), box-shadow .2s, background .2s;
+  }
+  .send:hover:not(:disabled){ box-shadow:var(--shadow-2); }
+  .send:active:not(:disabled){ transform:scale(.9); }
+  .send:disabled{ background:rgba(26,27,32,.12); color:rgba(26,27,32,.38); box-shadow:none; }
+
+  /* ---------- ダイアログ・ドロワー（ネイティブ dialog をアニメーション付きで使用） ---------- */
+  dialog{
+    padding:0; border:0; border-radius:28px; background:var(--surface-container-high); color:var(--on-surface);
+    box-shadow:var(--shadow-2); width:min(560px, calc(100vw - 32px)); max-width:none;
+    max-height:min(88dvh, 760px); margin:auto; overflow:hidden;
+    opacity:0; transform:translateY(24px) scale(.96);
+    transition:opacity .2s var(--std), transform .32s var(--emph-dec),
+               overlay .32s allow-discrete, display .32s allow-discrete;
+  }
+  dialog[open]{ display:flex; flex-direction:column; opacity:1; transform:none; }
+  @starting-style{ dialog[open]{ opacity:0; transform:translateY(24px) scale(.96); } }
+  dialog::backdrop{ background:rgba(26,27,32,0); transition:background .32s, overlay .32s allow-discrete, display .32s allow-discrete; }
+  dialog[open]::backdrop{ background:rgba(26,27,32,.36); }
+  @starting-style{ dialog[open]::backdrop{ background:rgba(26,27,32,0); } }
+
+  .dlg{ flex:1; min-height:0; display:flex; flex-direction:column; gap:16px; padding:24px; }
+  .dlg h2{ margin:0; font-size:22px; font-weight:500; }
+  .dlg-body{ flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:16px; }
+  .dlg-actions{ display:flex; justify-content:flex-end; align-items:center; gap:8px; flex-wrap:wrap; }
+  .dlg-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .dlg-head h2{ font-size:22px; }
+  dialog.sm{ width:min(400px, calc(100vw - 32px)); }
+  dialog.sm p{ margin:0; font-size:14px; color:var(--on-surface-variant); }
+
+  /* スマホでは下からせり上がるシートにする */
+  @media (max-width:600px){
+    dialog.sheet{ margin:auto 0 0; width:100%; max-width:none; border-radius:28px 28px 0 0; max-height:90dvh; }
+    dialog.sheet .dlg{ padding:20px 20px calc(20px + env(safe-area-inset-bottom)); }
+  }
+
+  /* 履歴ドロワー（左からスライド） */
+  dialog.drawer{
+    margin:0; top:0; bottom:0; left:0; right:auto; width:min(360px, 86vw); height:100dvh; max-height:none;
+    border-radius:0 28px 28px 0; background:var(--surface-low); transform:translateX(-100%);
+  }
+  dialog.drawer[open]{ transform:none; }
+  @starting-style{ dialog.drawer[open]{ transform:translateX(-100%); } }
+  dialog.drawer .dlg{ padding:20px 16px; gap:12px; }
+
+  .note{ margin:0; font-size:13px; color:var(--on-surface-variant); line-height:1.65; }
+
+  .history{ list-style:none; margin:0; padding:0; flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:2px; }
+  .hist-item{
+    display:flex; align-items:center; gap:4px; padding-right:4px; border-radius:16px;
+    transition:background .2s var(--std); animation:fadeUp .35s var(--emph-dec) both; animation-delay:calc(var(--i) * 30ms);
+  }
+  .hist-item:hover{ background:rgba(63,81,181,.08); }
+  .hist-item.active{ background:var(--primary-container); color:var(--on-primary-container); }
+  .hist-open{ flex:1; min-width:0; padding:10px 12px 10px 16px; border:0; background:transparent; text-align:left; border-radius:16px; }
+  .hist-t{ display:block; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hist-m{ display:block; font-size:12px; color:var(--on-surface-variant); }
+  .hist-item.active .hist-m{ color:var(--on-primary-container); opacity:.8; }
+
+  /* ---------- 設定 ---------- */
+  .section{ display:flex; flex-direction:column; gap:4px; }
+  .section h3{ margin:8px 0 2px; padding:0 4px; font-size:13px; font-weight:500; color:var(--primary); letter-spacing:.02em; }
+  .list-row{ display:flex; align-items:center; gap:12px; min-height:60px; padding:8px 12px; border-radius:16px; }
+  .list-row .text{ flex:1; min-width:0; }
+  .list-row .title{ display:block; font-size:15px; }
+  .list-row .sub{ display:block; font-size:13px; color:var(--on-surface-variant); line-height:1.5; }
+
+  .opt{
+    display:flex; align-items:center; gap:14px; flex:1; min-width:0; min-height:56px; padding:8px 12px;
+    border:0; border-radius:16px; background:transparent; text-align:left; transition:background .2s var(--std);
+  }
+  .opt:hover:not(:disabled){ background:rgba(63,81,181,.08); }
+  .opt:disabled{ opacity:.5; }
+  .opt .opt-text{ flex:1; min-width:0; }
+  .opt .opt-title{ display:block; font-size:15px; }
+  .opt .opt-sub{ display:block; font-size:13px; color:var(--on-surface-variant); line-height:1.5; }
+  .radio{ position:relative; width:20px; height:20px; flex:0 0 auto; border-radius:50%; border:2px solid var(--on-surface-variant); transition:border-color .2s; }
+  .opt[aria-checked="true"] .radio{ border-color:var(--primary); }
+  .opt[aria-checked="true"] .radio::after{
+    content:""; position:absolute; inset:3px; border-radius:50%; background:var(--primary);
+    animation:pop .35s var(--emph-dec) both;
+  }
+  @keyframes pop{ from{ transform:scale(0); } to{ transform:scale(1); } }
+
+  .model-row{ display:flex; align-items:center; gap:4px; }
+  .model-row .opt{ padding-right:4px; }
+
+  .btn-text, .btn-filled, .btn-tonal, .btn-outlined{
+    height:40px; padding:0 16px; border:0; border-radius:20px; font-size:14px; font-weight:500; letter-spacing:.01em;
+    display:inline-flex; align-items:center; justify-content:center; gap:8px; white-space:nowrap;
+    transition:background .2s var(--std), box-shadow .2s, transform .15s var(--emph-dec);
+  }
+  .btn-text{ background:transparent; color:var(--primary); }
+  .btn-text:hover:not(:disabled){ background:rgba(63,81,181,.08); }
+  .btn-text.danger{ color:var(--error); }
+  .btn-text.danger:hover:not(:disabled){ background:rgba(179,38,30,.08); }
+  .btn-filled{ background:var(--primary); color:var(--on-primary); }
+  .btn-filled:hover:not(:disabled){ box-shadow:var(--shadow-1); }
+  .btn-filled.danger{ background:var(--error); }
+  .btn-filled:disabled{ background:rgba(26,27,32,.12); color:rgba(26,27,32,.38); }
+  .btn-tonal{ background:var(--primary-container); color:var(--on-primary-container); }
+  .btn-tonal:hover:not(:disabled){ box-shadow:var(--shadow-1); }
+  .btn-outlined{ background:transparent; color:var(--primary); box-shadow:inset 0 0 0 1px var(--outline); }
+  .btn-outlined:hover:not(:disabled){ background:rgba(63,81,181,.08); }
+  .btn-text:disabled, .btn-tonal:disabled, .btn-outlined:disabled{ opacity:.38; }
+  .btn-text:active:not(:disabled), .btn-filled:active:not(:disabled), .btn-tonal:active:not(:disabled){ transform:scale(.97); }
+  .btn-block{ width:100%; }
+
+  .switch{
+    position:relative; width:52px; height:32px; flex:0 0 auto; border-radius:16px; border:2px solid var(--outline);
+    background:var(--surface-highest); transition:background .25s var(--std), border-color .25s;
+  }
+  .switch::after{
+    content:""; position:absolute; top:50%; left:4px; width:16px; height:16px; margin-top:-8px; border-radius:50%;
+    background:var(--outline); transition:transform .3s var(--emph-dec), width .2s var(--std), height .2s var(--std), background .25s;
+  }
+  .switch[aria-checked="true"]{ background:var(--primary); border-color:var(--primary); }
+  .switch[aria-checked="true"]::after{ background:#fff; width:24px; height:24px; margin-top:-12px; transform:translateX(20px); }
+  .switch:disabled{ opacity:.38; }
+
+  /* ---------- スナックバー ---------- */
+  .snackbar{
+    position:fixed; left:50%; bottom:calc(100px + env(safe-area-inset-bottom)); z-index:60;
+    display:flex; align-items:center; gap:12px; min-height:48px; width:max-content;
+    max-width:min(560px, calc(100vw - 32px));
+    padding:6px 8px 6px 16px; border-radius:8px; background:var(--inverse-surface); color:var(--inverse-on-surface);
+    box-shadow:var(--shadow-2); font-size:14px; line-height:1.5; pointer-events:none; opacity:0;
+    transform:translate(-50%, 24px); transition:opacity .25s var(--std), transform .35s var(--emph-dec);
+  }
+  .snackbar.show{ opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
+  #snackText{ min-width:0; }
+  .snackbar #snackAction{ flex:0 0 auto; height:32px; padding:0 10px; border:0; border-radius:16px; background:transparent; color:#BAC4FF; font-weight:500; white-space:nowrap; }
+  .snackbar #snackAction:hover{ background:rgba(255,255,255,.08); }
+
+  /* ---------- アニメーション ---------- */
+  @keyframes msgIn{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:none; } }
+  @keyframes fadeUp{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="app-bar" id="appBar">
+    <button id="menuBtn" class="icon-btn" aria-label="チャット履歴を開く" title="チャット履歴"><span data-icon="menu"></span></button>
+    <h1 class="app-title">senninai</h1>
+    <button id="newBtn" class="icon-btn" aria-label="新しいチャット" title="新しいチャット"><span data-icon="add"></span></button>
+    <button id="exportBtn" class="icon-btn" aria-label="会話を書き出す" title="会話を書き出す"><span data-icon="download"></span></button>
+    <button id="settingsBtn" class="icon-btn" aria-label="設定" title="設定"><span data-icon="tune"></span></button>
+  </header>
+
+  <div id="topLinear" class="linear" hidden><div id="topBar" class="linear-bar"></div></div>
+
+  <div class="toolbar">
+    <div id="modes" class="segmented" role="radiogroup" aria-label="応答の長さ"></div>
+    <div class="model-status">
+      <span id="statusDot" class="status-dot"></span>
+      <span id="statusText" aria-live="polite">読み込み待ち</span>
+      <button id="statusAction" class="text-btn-sm" hidden></button>
+    </div>
+  </div>
+
+  <main id="thread" class="thread is-empty">
+    <div class="column">
+      <section id="empty" class="empty">
+        <div class="empty-icon"><span data-icon="chat" data-size="32"></span></div>
+        <h2>何を話しましょうか？</h2>
+        <p>この端末の中だけで動く AI です。英語で話しかけてください。</p>
+        <div id="chips" class="chips"></div>
+      </section>
+      <div id="messages" class="messages"></div>
+    </div>
+  </main>
+
+  <div class="composer">
+    <form id="form" class="composer-inner" autocomplete="off">
+      <input id="input" class="field" type="text" maxlength="1000" placeholder="英語でメッセージを入力" aria-label="メッセージ" enterkeyhint="send">
+      <button id="sendBtn" class="send" type="button" aria-label="送信" disabled><span data-icon="send"></span></button>
+    </form>
+  </div>
+</div>
+
+<!-- 履歴ドロワー -->
+<dialog id="drawer" class="drawer" aria-labelledby="drawerTitle">
+  <div class="dlg">
+    <div class="dlg-head">
+      <h2 id="drawerTitle">チャット履歴</h2>
+      <button class="icon-btn small" data-close aria-label="閉じる"><span data-icon="close"></span></button>
+    </div>
+    <button id="drawerNew" class="btn-tonal btn-block"><span data-icon="add"></span>新しいチャット</button>
+    <p class="note">会話はこのブラウザの中にだけ保存されます。</p>
+    <ul id="history" class="history"></ul>
+    <div class="dlg-actions">
+      <button id="clearAll" class="btn-text danger">すべての履歴を削除</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 設定 -->
+<dialog id="settingsDlg" class="sheet" aria-labelledby="settingsTitle">
+  <div class="dlg">
+    <div class="dlg-head">
+      <h2 id="settingsTitle">設定</h2>
+      <button class="icon-btn small" data-close aria-label="閉じる"><span data-icon="close"></span></button>
+    </div>
+    <div class="dlg-body">
+      <section class="section">
+        <h3>自動調整</h3>
+        <div class="list-row">
+          <div class="text">
+            <span class="title">端末に合わせて自動で設定</span>
+            <span id="specText" class="sub"></span>
+          </div>
+          <button id="autoSwitch" class="switch" role="switch" aria-checked="true" aria-label="端末に合わせて自動で設定"></button>
+        </div>
+        <p class="note" style="padding:0 16px">オンのときは端末の性能に合わせて応答の長さと推論デバイスを選びます。手動で変えるとオフになります。</p>
+      </section>
+
+      <section class="section">
+        <h3>推論デバイス</h3>
+        <div id="devices" role="radiogroup" aria-label="推論デバイス"></div>
+      </section>
+
+      <section class="section">
+        <h3>モデル</h3>
+        <div id="models"></div>
+        <p class="note" style="padding:0 16px">保存済みのモデルは、通信がなくてもチャットできます。</p>
+      </section>
+
+      <section class="section">
+        <h3>保存領域</h3>
+        <p id="storageText" class="note" style="padding:0 16px">確認中…</p>
+      </section>
+
+      <section class="section">
+        <h3>アプリ</h3>
+        <div class="list-row">
+          <div class="text"><span class="sub">ホーム画面に追加すると、アプリのように開けます。</span></div>
+          <button id="installBtn" class="btn-outlined" hidden>追加</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<!-- AI モデルのダウンロード -->
+<dialog id="modelDlg" class="sheet" aria-labelledby="modelTitle">
+  <div class="dlg">
+    <h2 id="modelTitle">AI モデルをダウンロード</h2>
+    <div class="dlg-body">
+      <p id="dlDesc" class="note"></p>
+      <p class="note">約 200MB のデータを一度だけ取得します。Wi-Fi に接続してから行うのがおすすめです。取得後は、通信がなくてもチャットできます。</p>
+      <div class="linear" id="dlLinear"><div id="dlBar" class="linear-bar"></div></div>
+      <p id="dlText" class="note" aria-live="polite"></p>
+    </div>
+    <div class="dlg-actions">
+      <button id="dlLater" class="btn-text">あとで</button>
+      <button id="dlAction" class="btn-filled">ダウンロード</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 確認 -->
+<dialog id="confirmDlg" class="sm" aria-labelledby="confirmTitle">
+  <div class="dlg">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmBody"></p>
+    <div class="dlg-actions">
+      <button class="btn-text" data-close>キャンセル</button>
+      <button id="confirmOk" class="btn-filled danger">削除</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="snackbar" class="snackbar" role="status">
+  <span id="snackText"></span>
+  <button id="snackAction" hidden></button>
+</div>
+
+<script>
+"use strict";
+
+// ====== 設定 ======
+// repo が null のモデルは「準備中」として選べません（リポジトリ名は画面に出しません）。
+const MODELS = {
+  "s1-normal": { label: "s1 normal", note: "標準の応答（おすすめ）", repo: "senninsugar1/senninai-en" },
+  "s1-pro":    { label: "s1 pro",    note: "準備中",                 repo: null },
+  "s1-max":    { label: "s1 max",    note: "準備中",                 repo: null },
+};
+const DEFAULT_MODEL = "s1-normal";
+const REV = "main";
+// transformers.js が読むキャッシュ名と一致させる（ここに保存すると再取得されない）
+const CACHE_NAME = "transformers-cache";
+const FILES = [
+  "config.json",
+  "generation_config.json",
+  "tokenizer.json",
+  "tokenizer_config.json",
+  "onnx/decoder_model_merged_q4.onnx",
+];
+const fileUrl = (repo, f) => `https://huggingface.co/${repo}/resolve/${REV}/${f}`;
+
+const DEVICES = [
+  { id: "wasm",   label: "CPU（WASM）",   sub: "どの端末でも動作します" },
+  { id: "webgpu", label: "GPU（WebGPU）", sub: "対応ブラウザで高速に動きます" },
+];
+const MODE_LABELS = { slim: "短め", normal: "標準", pro: "長め", max: "最長" };
+const TIERS = {
+  high: { mode: "pro",    gpu: true,  label: "高性能" },
+  mid:  { mode: "normal", gpu: true,  label: "標準" },
+  low:  { mode: "slim",   gpu: false, label: "省電力" },
+};
+const MAX_CHATS = 50;
+const MAX_INPUT = 1000;
+const STORE_KEY = "senninai.chats.v1";
+const SYSTEM = "You are senninai, a helpful assistant created by sennin_sugar.";
+const SUGGESTIONS = [
+  "Tell me about yourself",
+  "Explain photosynthesis simply",
+  "Give me three tips for better sleep",
+  "Write a short poem about the sea",
+];
+
+// Material Symbols 相当の単純な SVG パス
+const ICON = {
+  menu:     "M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z",
+  add:      "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+  close:    "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  delete:   "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+  send:     "M2.01 21 23 12 2.01 3 2 10l15 2-15 2z",
+  download: "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z",
+  tune:     "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z",
+  chat:     "M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z",
+  copy:     "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
+};
+const svgIcon = (name, size = 24) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${ICON[name]}" fill="currentColor"/></svg>`;
+
+// 画面に出すエラーから、リポジトリ名や URL を伏せる
+const HIDE = [/senninsugar1\/[\w.\-]+/g, /https?:\/\/\S+/g, /huggingface\.co\S*/g, /cdn\.jsdelivr\.net\S*/g];
+const friendly = m => HIDE.reduce((s, re) => s.replace(re, "（モデル）"), String(m));
+
+// ====== 小さなヘルパー ======
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+};
+const uid = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+const fmtMB = b => `${(b / 1048576).toFixed(b >= 1e8 ? 0 : 1)} MB`;
+const fmtDate = ts => new Date(ts).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const sleep = (ms, signal) => new Promise((res, rej) => {
+  const t = setTimeout(res, ms);
+  signal.addEventListener("abort", () => { clearTimeout(t); rej(abortError()); }, { once: true });
+});
+const abortError = () => new DOMException("Aborted", "AbortError");
+
+// ====== 要素 ======
+const thread = $("thread"), messagesEl = $("messages"), chipsEl = $("chips"), modesEl = $("modes");
+const input = $("input"), sendBtn = $("sendBtn"), newBtn = $("newBtn"), exportBtn = $("exportBtn");
+const appBar = $("appBar"), topLinear = $("topLinear"), topBar = $("topBar");
+const statusDot = $("statusDot"), statusText = $("statusText"), statusAction = $("statusAction");
+const drawer = $("drawer"), historyEl = $("history");
+const settingsDlg = $("settingsDlg"), autoSwitch = $("autoSwitch"), specText = $("specText");
+const devicesEl = $("devices"), modelsEl = $("models"), storageText = $("storageText"), installBtn = $("installBtn");
+const modelDlg = $("modelDlg"), dlDesc = $("dlDesc"), dlLinear = $("dlLinear"), dlBar = $("dlBar"), dlText = $("dlText"), dlAction = $("dlAction");
+const confirmDlg = $("confirmDlg"), confirmTitle = $("confirmTitle"), confirmBody = $("confirmBody"), confirmOk = $("confirmOk");
+const snack = $("snackbar"), snackText = $("snackText"), snackAction = $("snackAction");
+
+// ====== 保存（会話・設定） ======
+function loadStore() {
+  const fallback = { mode: "normal", activeId: null, chats: [], settings: { auto: true, device: "wasm", model: DEFAULT_MODEL } };
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (!s || !Array.isArray(s.chats)) return fallback;
+    s.chats = s.chats
+      .filter(c => c && typeof c.id === "string" && Array.isArray(c.messages))
+      .map(c => ({ ...c, messages: c.messages.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string") }))
+      .filter(c => c.messages.length > 0);
+    s.mode = Object.hasOwn(MODE_LABELS, s.mode) ? s.mode : "normal";
+    s.settings = { ...fallback.settings, ...(s.settings || {}) };
+    if (!MODELS[s.settings.model]?.repo) s.settings.model = DEFAULT_MODEL;
+    if (!DEVICES.some(d => d.id === s.settings.device)) s.settings.device = "wasm";
+    if (!s.chats.some(c => c.id === s.activeId)) s.activeId = null;
+    return s;
+  } catch {
+    return fallback;
+  }
+}
+const store = loadStore();
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
+  catch { toast("履歴を保存できませんでした（保存領域が不足しています）"); }
+}
+const activeChat = () => store.chats.find(c => c.id === store.activeId) ?? null;
+function bumpChat(c) {
+  c.updated = Date.now();
+  store.chats = [c, ...store.chats.filter(x => x !== c)].slice(0, MAX_CHATS);
+}
+
+// ====== スナックバー ======
+let snackTimer = 0;
+function toast(text, action) {
+  snackText.textContent = text;
+  snackAction.hidden = !action;
+  snackAction.textContent = action?.label ?? "";
+  snackAction.onclick = () => { snack.classList.remove("show"); action?.run(); };
+  snack.classList.add("show");
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(() => snack.classList.remove("show"), action ? 7000 : 3500);
+}
+
+// ====== 確認ダイアログ ======
+function askConfirm(title, body, okLabel = "削除") {
+  confirmTitle.textContent = title;
+  confirmBody.textContent = body;
+  confirmOk.textContent = okLabel;
+  return new Promise(resolve => {
+    let ok = false;
+    const onOk = () => { ok = true; confirmDlg.close(); };
+    confirmOk.addEventListener("click", onOk, { once: true });
+    confirmDlg.addEventListener("close", () => {
+      confirmOk.removeEventListener("click", onOk);
+      resolve(ok);
+    }, { once: true });
+    confirmDlg.showModal();
+  });
+}
+
+// 背景クリックで閉じる / data-close の閉じるボタン
+document.querySelectorAll("dialog").forEach(d => {
+  d.addEventListener("click", e => { if (e.target === d) d.close(); });
+});
+document.querySelectorAll("[data-close]").forEach(b => {
+  b.addEventListener("click", () => b.closest("dialog").close());
+});
+
+// ====== 描画：会話 ======
+function scrollToBottom(smooth) {
+  thread.scrollTo({ top: thread.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+}
+const nearBottom = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight < 120;
+
+function copyButton(text) {
+  const b = el("button", "icon-btn small");
+  b.setAttribute("aria-label", "コピー");
+  b.title = "コピー";
+  b.innerHTML = svgIcon("copy", 18);
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); toast("コピーしました"); }
+    catch { toast("コピーできませんでした"); }
+  };
+  return b;
+}
+function userRow(text) {
+  const row = el("div", "msg user");
+  row.append(el("div", "bubble", text));
+  return row;
+}
+function botRow(text) {
+  const row = el("div", "msg bot");
+  row.append(el("div", "bubble", text), el("div", "msg-foot"));
+  row.lastChild.append(copyButton(text));
+  return row;
+}
+function startBotRow() {
+  const row = el("div", "msg bot");
+  const bubble = el("div", "bubble");
+  bubble.innerHTML = '<span class="typing" aria-label="考えています"><i></i><i></i><i></i></span>';
+  const foot = el("div", "msg-foot");
+  row.append(bubble, foot);
+  messagesEl.append(row);
+  return { row, bubble, foot };
+}
+
+function renderThread() {
+  const msgs = activeChat()?.messages ?? [];
+  thread.classList.toggle("is-empty", msgs.length === 0);
+  messagesEl.replaceChildren(...msgs.map(m => m.role === "user" ? userRow(m.content) : botRow(m.content)));
+  thread.scrollTop = thread.scrollHeight;
+}
+
+function buildChips() {
+  SUGGESTIONS.forEach((t, i) => {
+    const b = el("button", "chip", t);
+    b.style.setProperty("--i", i);
+    b.onclick = () => send(t);
+    chipsEl.append(b);
+  });
+}
+
+// ====== 描画：モード・状態 ======
+function buildModes() {
+  for (const [key, label] of Object.entries(MODE_LABELS)) {
+    const b = el("button", null, label);
+    b.dataset.mode = key;
+    b.setAttribute("role", "radio");
+    b.onclick = () => setMode(key);
+    modesEl.append(b);
+  }
+}
+function renderModes() {
+  modesEl.querySelectorAll("button").forEach(b => {
+    b.setAttribute("aria-checked", String(b.dataset.mode === store.mode));
+    b.disabled = busy;
+  });
+}
+function setMode(key) {
+  if (busy || store.mode === key) return;
+  store.mode = key;
+  store.settings.auto = false;
+  save();
+  renderAll();
+}
+
+let modelState = "idle";      // idle | loading | ready | error
+let modelError = "";
+let loadedDevice = "";
+let currentSig = "";          // 読み込み要求中の「モデル|デバイス」
+let loadAfterReply = false;
+let busy = false;
+let pending = null;
+let reqSeq = 0;
+let webgpuOK = false;
+const cached = {};
+const dl = { active: null, dialogKey: null, ctrl: null, files: [], error: "", errorKey: null, queue: [] };
+const sigNow = () => `${store.settings.model}|${store.settings.device}`;
+
+function renderStatus() {
+  const key = store.settings.model;
+  let kind = "idle", text = "読み込み待ち", action = null;
+  if (!("caches" in window)) {
+    kind = "error"; text = "このブラウザは未対応です";
+  } else if (busy) {
+    kind = "busy"; text = "生成中…";
+  } else if (dl.active === key) {
+    kind = "loading"; text = `ダウンロード中 ${Math.round(dlProgress() * 100)}%`;
+  } else if (modelState === "loading") {
+    kind = "loading"; text = "モデルを読み込み中…";
+  } else if (modelState === "ready") {
+    kind = "ready";
+    text = loadedDevice === "webgpu" ? "準備完了（GPU）" : "準備完了（CPU）";
+    if (!navigator.onLine) text += "・オフライン";
+  } else if (modelState === "error") {
+    kind = "error"; text = "読み込みに失敗しました";
+    action = { label: "再試行", run: startModelLoad };
+  } else if (!cached[key]) {
+    kind = "warn"; text = "モデルが未ダウンロードです";
+    action = { label: "ダウンロード", run: () => openModelDialog(key) };
+  }
+  statusDot.className = `status-dot ${kind}`;
+  statusText.textContent = text;
+  statusAction.hidden = !action;
+  if (action) { statusAction.textContent = action.label; statusAction.onclick = action.run; }
+}
+
+function renderTopLinear() {
+  const showDl = !!dl.active, showLoad = modelState === "loading";
+  topLinear.hidden = !(showDl || showLoad);
+  topLinear.classList.toggle("indeterminate", !showDl);
+  topBar.style.width = showDl ? Math.round(dlProgress() * 100) + "%" : "";
+}
+
+function renderSendState() {
+  const ready = modelState === "ready";
+  input.disabled = busy;
+  sendBtn.disabled = busy || !ready || !input.value.trim();
+  input.placeholder = ready ? "英語でメッセージを入力" : "モデルの準備ができると入力できます";
+  newBtn.disabled = busy;
+}
+
+function renderAll() {
+  renderModes();
+  renderStatus();
+  renderTopLinear();
+  renderSendState();
+  if (settingsDlg.open) renderSettings();
+  if (modelDlg.open) renderDownloadUI();
+}
+
+// ====== 端末の性能に合わせた自動調整 ======
+function probe() {
+  const cores = navigator.hardwareConcurrency || 2;
+  const hasMem = !!navigator.deviceMemory;
+  const mem = navigator.deviceMemory || 4;   // deviceMemory は Chrome 系のみ。非対応は中程度とみなす
+  const tier = (mem >= 8 && cores >= 8) ? "high" : (mem >= 4 && cores >= 4) ? "mid" : "low";
+  return { cores, mem, hasMem, tier };
+}
+function applyAuto() {
+  const t = TIERS[probe().tier];
+  store.mode = t.mode;
+  store.settings.device = (t.gpu && webgpuOK) ? "webgpu" : "wasm";
+  save();
+}
+function specLine() {
+  const p = probe(), t = TIERS[p.tier];
+  const mem = p.hasMem ? `${p.mem}GB` : "メモリ情報なし";
+  return `CPU ${p.cores}コア・${mem} → ${t.label}（${MODE_LABELS[t.mode]}・${t.gpu && webgpuOK ? "GPU" : "CPU"}）`;
+}
+
+// ====== 推論ワーカー ======
+function startModelLoad() {
+  if (busy) return;
+  const key = store.settings.model, m = MODELS[key];
+  if (!m?.repo || !cached[key]) return;
+
+  worker?.terminate();
+  worker = new Worker("worker.js", { type: "module" });
+  worker.onmessage = onWorkerMessage;
+  worker.onerror = (ev) => {
+    ev.preventDefault?.();
+    onWorkerCrash("推論エンジンを起動できませんでした");
+  };
+
+  currentSig = sigNow();
+  modelState = "loading";
+  modelError = "";
+  renderAll();
+  worker.postMessage({
+    type: "load",
+    repo: m.repo,
+    device: store.settings.device,
+    threads: crossOriginIsolated ? Math.min(probe().cores, 4) : 1,
+  });
+}
+let worker = null;
+
+function onWorkerMessage(e) {
+  const d = e.data;
+  switch (d.type) {
+    case "progress":
+      break;   // 細かい進捗は表示しない（読み込み中の表示で十分）
+    case "ready":
+      modelState = "ready";
+      loadedDevice = d.device;
+      renderAll();
+      if (d.fellBack) toast("GPU を使えなかったため CPU で動かします");
+      break;
+    case "token": {
+      if (!pending || d.id !== pending.id) break;
+      const p = pending;
+      if (!p.node) {
+        p.ui.bubble.replaceChildren();
+        p.node = document.createTextNode("");
+        p.ui.bubble.append(p.node);
+        p.ui.row.classList.add("streaming");
+      }
+      const stick = nearBottom();
+      p.text += d.text;
+      p.node.data = p.text;
+      if (stick) scrollToBottom(false);
+      break;
+    }
+    case "done":
+      if (pending && d.id === pending.id) finishReply();
+      break;
+    case "error":
+      if (d.phase === "load") { onLoadError(d.message); break; }
+      if (pending && d.id === pending.id) showReplyError(takePending(), friendly(d.message));
+      break;
+  }
+}
+
+function onLoadError(message) {
+  modelState = "error";
+  modelError = friendly(message);
+  worker?.terminate();
+  worker = null;
+  currentSig = "";
+  toast(`読み込みに失敗しました：${modelError}`, { label: "再試行", run: startModelLoad });
+  renderAll();
+}
+function onWorkerCrash(message) {
+  if (pending) showReplyError(takePending(), friendly(message));
+  if (modelState !== "ready" || !busy) onLoadError(message);
+}
+
+// ====== 生成 ======
+function takePending() {
+  const p = pending;
+  pending = null;
+  busy = false;
+  return p;
+}
+function runGeneration(c) {
+  if (modelState !== "ready" || !worker) { toast("モデルの準備ができると入力できます"); return; }
+  const ui = startBotRow();
+  busy = true;
+  pending = { id: ++reqSeq, chat: c, ui, text: "", node: null };
+  renderAll();
+  scrollToBottom(true);
+  worker.postMessage({
+    type: "generate",
+    id: pending.id,
+    messages: [{ role: "system", content: SYSTEM }, ...c.messages],
+    mode: store.mode,
+  });
+}
+function finishReply() {
+  const p = takePending();
+  const reply = p.text.trim();
+  if (!reply) { showReplyError(p, "応答がありませんでした"); return; }
+  p.ui.row.classList.remove("streaming");
+  p.ui.bubble.textContent = reply;
+  p.ui.foot.replaceChildren(copyButton(reply));
+  p.chat.messages.push({ role: "assistant", content: reply });
+  bumpChat(p.chat);
+  save();
+  if (loadAfterReply) { loadAfterReply = false; startModelLoad(); }
+  renderAll();
+  input.focus();
+}
+function showReplyError(p, msg) {
+  p.ui.row.classList.remove("streaming");
+  p.ui.row.classList.add("error");
+  if (!p.node) p.ui.bubble.replaceChildren();
+  const retry = el("button", "text-btn-sm", "再試行");
+  retry.onclick = () => { p.ui.row.remove(); runGeneration(p.chat); };
+  p.ui.foot.replaceChildren(el("span", "err", msg), retry);
+  renderAll();
+}
+
+function send(text) {
+  const t = (text ?? input.value).trim().slice(0, MAX_INPUT);
+  if (!t || busy) return;
+  if (modelState !== "ready") { toast("モデルの準備ができると入力できます"); return; }
+  let c = activeChat();
+  if (!c) {
+    c = { id: uid(), title: "", updated: Date.now(), messages: [] };
+    store.activeId = c.id;
+  }
+  if (!c.title) c.title = t.slice(0, 30);
+  c.messages.push({ role: "user", content: t });
+  bumpChat(c);
+  save();
+  input.value = "";
+  thread.classList.remove("is-empty");
+  messagesEl.append(userRow(t));
+  runGeneration(c);
+}
+
+// ====== ダウンロード ======
+function dlProgress() {
+  const fs = dl.files;
+  if (!fs.length) return 0;
+  if (fs.every(f => f.size > 0)) {
+    const total = fs.reduce((a, f) => a + f.size, 0);
+    const got = fs.reduce((a, f) => a + (f.state === "done" ? f.size : Math.min(f.loaded, f.size)), 0);
+    return total ? got / total : 0;
+  }
+  // サイズが分からないときはファイル数で進捗を見せる
+  const done = fs.filter(f => f.state === "done").length;
+  const cur = fs.find(f => f.state === "downloading");
+  const frac = cur && cur.size ? cur.loaded / cur.size : 0;
+  return (done + frac) / fs.length;
+}
+
+async function refreshCached() {
+  if (!("caches" in window)) return;
+  const cache = await caches.open(CACHE_NAME);
+  const urls = new Set((await cache.keys()).map(r => r.url));
+  for (const key of Object.keys(MODELS)) {
+    const repo = MODELS[key].repo;
+    cached[key] = !!repo && FILES.every(f => urls.has(fileUrl(repo, f)));
+  }
+}
+
+function startDownload(key) {
+  const m = MODELS[key];
+  if (!m?.repo || dl.active === key) return;
+  if (dl.active) {
+    if (!dl.queue.includes(key)) dl.queue.push(key);
+    toast(`${m.label} を待機列に追加しました`);
+    renderAll();
+    return;
+  }
+  if (!navigator.onLine) { toast("オフラインのためダウンロードできません"); return; }
+  if (!("caches" in window)) { toast("このブラウザではモデルを保存できません"); return; }
+
+  const ctrl = new AbortController();
+  dl.active = key; dl.ctrl = ctrl; dl.error = ""; dl.errorKey = null;
+  dl.files = FILES.map(name => ({ name, size: 0, loaded: 0, state: "waiting" }));
+  navigator.storage?.persist?.().catch(() => {});   // 保存データを勝手に消されにくくする
+  renderAll();
+
+  runDownload(key, ctrl.signal)
+    .then(() => refreshCached().then(() => onDownloaded(key)))
+    .catch(err => {
+      if (ctrl.signal.aborted) return;
+      dl.error = friendly(err?.message || err);
+      dl.errorKey = key;
+      toast(`ダウンロードに失敗しました：${dl.error}`, { label: "再試行", run: () => startDownload(key) });
+    })
+    .finally(async () => {
+      const aborted = ctrl.signal.aborted;
+      dl.active = null; dl.ctrl = null;
+      if (aborted) toast("ダウンロードを中止しました");
+      await refreshCached();
+      if (!aborted && !dl.error && dl.queue.length) startDownload(dl.queue.shift());
+      renderAll();
+    });
+  renderDownloadUI();
+}
+
+async function runDownload(key, signal) {
+  const repo = MODELS[key].repo;
+  const cache = await caches.open(CACHE_NAME);
+  await Promise.all(dl.files.map(f => probeSize(repo, f, signal)));
+  for (const f of dl.files) {
+    if (signal.aborted) throw abortError();
+    f.state = "downloading";
+    renderDownloadUI();
+    await fetchWithRetry(repo, f, cache, signal);
+    f.state = "done";
+    renderDownloadUI();
+  }
+}
+
+// 取得前にサイズを調べて、全体の進捗をバイト単位で出せるようにする（失敗しても問題なし）
+async function probeSize(repo, f, signal) {
+  try {
+    const r = await fetch(fileUrl(repo, f.name), { method: "HEAD", signal });
+    const n = Number(r.headers.get("content-length"));
+    if (r.ok && n > 0) f.size = n;
+  } catch (err) {
+    if (signal.aborted) throw abortError();
+  }
+}
+
+async function fetchWithRetry(repo, f, cache, signal) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await fetchOne(repo, f, cache, signal);
+    } catch (err) {
+      if (signal.aborted || err.name === "AbortError") throw abortError();
+      if (err.fatal) throw err;
+      lastErr = err;
+      if (attempt < 3) await sleep(1000 * attempt, signal);
+    }
+  }
+  throw lastErr ?? new Error("ダウンロードに失敗しました");
+}
+
+// 本体をメモリに溜めず、読みながらそのままキャッシュへ書き込む
+async function fetchOne(repo, f, cache, signal) {
+  const u = fileUrl(repo, f.name);
+  if (await cache.match(u)) { f.loaded = f.size; return; }   // 取得済みはスキップ
+
+  f.loaded = 0;
+  const res = await fetch(u, { signal });
+  if (!res.ok) {
+    const err = new Error(`モデルファイルの取得に失敗しました（${res.status}）`);
+    err.fatal = [401, 403, 404].includes(res.status);
+    throw err;
+  }
+  const expected = Number(res.headers.get("content-length")) || 0;
+  if (expected) f.size = expected;
+
+  const meter = new TransformStream({
+    transform(chunk, controller) {
+      f.loaded += chunk.byteLength;
+      requestDlRender();
+      controller.enqueue(chunk);
+    },
+  });
+  await cache.put(u, new Response(res.body.pipeThrough(meter), {
+    headers: { "Content-Type": res.headers.get("Content-Type") || "application/octet-stream" },
+  }));
+
+  // 途中で切れていないか確認（圧縮転送の場合は比較できないので省略）
+  if (expected && !res.headers.get("content-encoding") && f.loaded !== expected) {
+    await cache.delete(u);
+    const err = new Error("ダウンロードが途中で止まりました");
+    throw err;
+  }
+}
+
+let dlRaf = 0;
+function requestDlRender() {
+  if (dlRaf) return;
+  dlRaf = requestAnimationFrame(() => { dlRaf = 0; renderDownloadUI(); });
+}
+
+function onDownloaded(key) {
+  toast(`${MODELS[key].label} を保存しました`);
+  if (key === store.settings.model) {
+    if (modelDlg.open && dl.dialogKey === key) modelDlg.close();
+    if (busy) loadAfterReply = true;
+    else startModelLoad();
+  }
+  if (settingsDlg.open) renderStorage();
+  renderAll();
+}
+
+function renderDownloadUI() {
+  const pct = Math.round(dlProgress() * 100);
+  const key = dl.dialogKey ?? store.settings.model;
+  const done = dl.files.filter(f => f.state === "done").length;
+  dlBar.style.width = pct + "%";
+  if (dl.active) {
+    const idx = Math.min(done + 1, FILES.length);
+    const total = dl.files.reduce((a, f) => a + f.size, 0);
+    const got = dl.files.reduce((a, f) => a + (f.state === "done" ? f.size : Math.min(f.loaded, f.size)), 0);
+    const sizeText = total ? `（${fmtMB(got)} / ${fmtMB(total)}）` : "";
+    dlText.textContent = `${MODELS[dl.active].label} をダウンロード中 · ファイル ${idx}/${FILES.length} · ${pct}%${sizeText}`;
+    dlAction.textContent = "中止";
+  } else if (dl.error && dl.errorKey === key) {
+    dlText.textContent = `失敗しました：${dl.error}`;
+    dlAction.textContent = "再試行";
+  } else if (cached[key]) {
+    dlText.textContent = "保存が完了しました。通信がなくてもチャットできます。";
+    dlAction.textContent = "閉じる";
+  } else {
+    dlText.textContent = "";
+    dlAction.textContent = "ダウンロード";
+  }
+  renderTopLinear();
+  renderStatus();
+  if (settingsDlg.open) renderSettings();
+}
+
+function openModelDialog(key) {
+  if (!MODELS[key]?.repo) return;
+  dl.dialogKey = key;
+  dlDesc.textContent = `対象：${MODELS[key].label}（${MODELS[key].note}）`;
+  renderDownloadUI();
+  if (!modelDlg.open) modelDlg.showModal();
+}
+dlAction.onclick = () => {
+  if (dl.active) { dl.ctrl?.abort(); return; }
+  const key = dl.dialogKey ?? store.settings.model;
+  if (cached[key]) { modelDlg.close(); return; }
+  startDownload(key);
+};
+$("dlLater").onclick = () => {
+  sessionStorage.setItem("dlDismissed", "1");
+  modelDlg.close();
+};
+
+async function deleteModel(key) {
+  if (busy || dl.active === key) return;
+  const ok = await askConfirm("モデルを削除しますか？",
+    `${MODELS[key].label} のデータをこの端末から削除します。再び使うには、もう一度ダウンロードが必要です。`);
+  if (!ok) return;
+  const cache = await caches.open(CACHE_NAME);
+  await Promise.all(FILES.map(f => cache.delete(fileUrl(MODELS[key].repo, f))));
+  if (currentSig.startsWith(key + "|")) {
+    worker?.terminate();
+    worker = null;
+    currentSig = "";
+    modelState = "idle";
+    loadedDevice = "";
+  }
+  await refreshCached();
+  toast("モデルを削除しました");
+  renderAll();
+}
+
+// ====== 設定 ======
+function option({ checked, disabled, title, sub, onPick }) {
+  const b = el("button", "opt");
+  b.setAttribute("role", "radio");
+  b.setAttribute("aria-checked", String(checked));
+  b.disabled = disabled;
+  const body = el("span", "opt-text");
+  body.append(el("span", "opt-title", title), el("span", "opt-sub", sub));
+  b.append(el("span", "radio"), body);
+  b.onclick = onPick;
+  return b;
+}
+function textBtn(label, onClick, cls = "") {
+  const b = el("button", `btn-text ${cls}`.trim(), label);
+  b.onclick = onClick;
+  return b;
+}
+
+function modelRow(key) {
+  const m = MODELS[key];
+  let sub;
+  if (!m.repo) sub = "準備中（まだ利用できません）";
+  else if (dl.active === key) sub = `ダウンロード中 ${Math.round(dlProgress() * 100)}%`;
+  else if (dl.queue.includes(key)) sub = "待機中";
+  else if (cached[key]) sub = "保存済み · オフラインでも使えます";
+  else if (dl.error && dl.errorKey === key) sub = `失敗：${dl.error}`;
+  else sub = "未ダウンロード · 約 200MB";
+
+  const row = el("div", "model-row");
+  row.append(option({
+    checked: store.settings.model === key,
+    disabled: !m.repo || busy,
+    title: m.label,
+    sub,
+    onPick: () => pickModel(key),
+  }));
+  if (m.repo) {
+    let action;
+    if (dl.active === key) action = textBtn("中止", () => dl.ctrl?.abort());
+    else if (cached[key]) action = textBtn("削除", () => deleteModel(key), "danger");
+    else action = textBtn(dl.errorKey === key ? "再試行" : "ダウンロード", () => startDownload(key));
+    action.disabled = busy;
+    row.append(action);
+  }
+  return row;
+}
+
+function renderSettings() {
+  autoSwitch.setAttribute("aria-checked", String(store.settings.auto));
+  autoSwitch.disabled = busy;
+  specText.textContent = specLine();
+
+  devicesEl.replaceChildren(...DEVICES.map(d => {
+    const unavailable = d.id === "webgpu" && !webgpuOK;
+    return option({
+      checked: store.settings.device === d.id,
+      disabled: busy || unavailable,
+      title: d.label,
+      sub: unavailable ? "この端末・ブラウザでは利用できません" : d.sub,
+      onPick: () => pickDevice(d.id),
+    });
+  }));
+  modelsEl.replaceChildren(...Object.keys(MODELS).map(modelRow));
+}
+
+async function renderStorage() {
+  if (!navigator.storage?.estimate) { storageText.textContent = "このブラウザでは確認できません"; return; }
+  try {
+    const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+    storageText.textContent = `このサイトの使用量：${fmtMB(usage)}${quota ? `（上限の目安 ${fmtMB(quota)}）` : ""}`;
+  } catch {
+    storageText.textContent = "確認できませんでした";
+  }
+}
+
+function applyModelConfig({ prompt = false } = {}) {
+  renderAll();
+  const key = store.settings.model;
+  if (!cached[key]) {
+    if (prompt) openModelDialog(key);
+    return;
+  }
+  if (worker && currentSig === sigNow() && modelState !== "error") return;
+  startModelLoad();
+}
+
+function pickDevice(id) {
+  if (busy || store.settings.device === id) return;
+  store.settings.auto = false;
+  store.settings.device = id;
+  save();
+  applyModelConfig();
+}
+function pickModel(key) {
+  if (busy || store.settings.model === key || !MODELS[key].repo) return;
+  store.settings.model = key;
+  save();
+  applyModelConfig();
+}
+
+autoSwitch.onclick = () => {
+  if (busy) return;
+  store.settings.auto = !store.settings.auto;
+  if (store.settings.auto) applyAuto();
+  save();
+  applyModelConfig();
+};
+
+$("settingsBtn").onclick = () => {
+  renderSettings();
+  renderStorage();
+  settingsDlg.showModal();
+};
+
+// ====== 履歴（ドロワー） ======
+function renderHistory() {
+  historyEl.replaceChildren();
+  if (!store.chats.length) {
+    historyEl.append(el("p", "note", "履歴はまだありません"));
+    return;
+  }
+  store.chats.forEach((c, i) => {
+    const li = el("li", "hist-item" + (c.id === store.activeId ? " active" : ""));
+    li.style.setProperty("--i", Math.min(i, 10));
+    const open = el("button", "hist-open");
+    open.append(el("span", "hist-t", c.title || "新しいチャット"), el("span", "hist-m", `${fmtDate(c.updated)} · ${c.messages.length}件`));
+    open.onclick = () => switchChat(c.id);
+    const del = el("button", "icon-btn small");
+    del.setAttribute("aria-label", "この会話を削除");
+    del.innerHTML = svgIcon("delete", 20);
+    del.onclick = () => removeChat(c.id);
+    li.append(open, del);
+    historyEl.append(li);
+  });
+}
+$("menuBtn").onclick = () => { renderHistory(); drawer.showModal(); };
+
+function switchChat(id) {
+  if (busy) return;
+  store.activeId = id;
+  save();
+  renderThread();
+  drawer.close();
+}
+async function removeChat(id) {
+  if (busy) return;
+  const c = store.chats.find(x => x.id === id);
+  const ok = await askConfirm("この会話を削除しますか？", `「${c?.title || "新しいチャット"}」を削除します。`);
+  if (!ok) return;
+  store.chats = store.chats.filter(x => x.id !== id);
+  if (store.activeId === id) store.activeId = null;
+  save();
+  renderThread();
+  renderHistory();
+}
+$("clearAll").onclick = async () => {
+  if (busy || !store.chats.length) return;
+  const ok = await askConfirm("すべての履歴を削除しますか？", "保存されているすべての会話を削除します。この操作は取り消せません。");
+  if (!ok) return;
+  store.chats = [];
+  store.activeId = null;
+  save();
+  renderThread();
+  renderHistory();
+};
+
+// ====== 新規・書き出し ======
+function newChat() {
+  if (busy) return;
+  store.activeId = null;
+  save();
+  renderThread();
+  input.focus();
+}
+newBtn.onclick = newChat;
+$("drawerNew").onclick = () => { newChat(); drawer.close(); };
+
+exportBtn.onclick = () => {
+  const c = activeChat();
+  if (!c?.messages.length) { toast("書き出す会話がありません"); return; }
+  const lines = [`# ${c.title || "senninai"}`, ""];
+  for (const m of c.messages) lines.push(`**${m.role === "user" ? "You" : "senninai"}:** ${m.content}`, "");
+  const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+  const a = el("a");
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  a.href = URL.createObjectURL(blob);
+  a.download = `senninai-${stamp}.md`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// ====== 入力 ======
+input.addEventListener("input", renderSendState);
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); send(); }
+});
+sendBtn.onclick = () => send();
+$("form").addEventListener("submit", e => e.preventDefault());
+
+thread.addEventListener("scroll", () => appBar.classList.toggle("elevated", thread.scrollTop > 2), { passive: true });
+
+// ====== PWA インストール ======
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.hidden = false;
+});
+installBtn.onclick = async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  installBtn.hidden = true;
+};
+window.addEventListener("appinstalled", () => { installBtn.hidden = true; });
+window.addEventListener("online", renderStatus);
+window.addEventListener("offline", renderStatus);
+
+// ====== 起動 ======
+async function detectWebGPU() {
+  try {
+    if (!navigator.gpu) return false;
+    return !!(await navigator.gpu.requestAdapter());
+  } catch { return false; }
+}
+
+async function init() {
+  document.querySelectorAll("[data-icon]").forEach(n => {
+    n.innerHTML = svgIcon(n.dataset.icon, Number(n.dataset.size) || 24);
+  });
+  buildModes();
+  buildChips();
+  renderThread();
+  renderAll();
+
+  webgpuOK = await detectWebGPU();
+  await refreshCached();
+
+  if (store.settings.auto) applyAuto();
+  if (store.settings.device === "webgpu" && !webgpuOK) { store.settings.device = "wasm"; save(); }
+  renderAll();
+
+  if (cached[store.settings.model]) startModelLoad();
+  else if (!sessionStorage.getItem("dlDismissed")) openModelDialog(store.settings.model);
+}
+
+// Service Worker（オフライン対応・ホーム画面への追加）
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+init();
+</script>
+</body>
+</html>
