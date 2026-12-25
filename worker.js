@@ -1,9 +1,8 @@
-import { pipeline, env, TextStreamer } from
-  "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2";
-
-env.allowLocalModels = false;
-env.allowRemoteModels = true;
-env.useBrowserCache = true;
+// 推論ワーカー。モデルごとに使うライブラリ版（libKey）を切り替える。
+const LIBS = {
+  v3: "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2",
+  v4: "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2",
+};
 
 // 応答の長さ（maxNew）と、参照する直前の会話の量（hist）
 const PRESETS = {
@@ -13,15 +12,31 @@ const PRESETS = {
   max:    { maxNew: 256, hist: 8 },
 };
 
+let lib = null;
+let libKey = null;
 let generator = null;
+let promptOpts = { emptyThink: false };
+
+async function getLib(key) {
+  if (libKey !== key) {
+    lib = await import(LIBS[key]);
+    libKey = key;
+    lib.env.allowLocalModels = false;
+    lib.env.allowRemoteModels = true;
+    lib.env.useBrowserCache = true;
+  }
+  return lib;
+}
 
 // ChatML 形式のプロンプトを自分で組み立てる（tokenizer の chat_template に依存しない）
+// emptyThink: Qwen3 の思考モードを切り、直接答えさせる
 function buildPrompt(messages) {
   let s = "";
   for (const m of messages) {
     s += `<|im_start|>${m.role}\n${m.content}<|im_end|>\n`;
   }
   s += "<|im_start|>assistant\n";
+  if (promptOpts.emptyThink) s += "<think>\n\n</think>\n\n";
   return s;
 }
 
@@ -31,34 +46,42 @@ self.onmessage = (e) => {
   else if (d.type === "generate") generate(d);
 };
 
-async function load({ repo, device, threads }) {
+async function load({ repo, device, threads, libKey: key, dtype, modelFile, emptyThink }) {
+  promptOpts = { emptyThink: !!emptyThink };
   // GPU が使えなければ CPU に切り替えて再試行する
   const order = device === "webgpu" ? ["webgpu", "wasm"] : ["wasm"];
-  const n = Number.isFinite(threads) ? Math.floor(threads) : 1;
-  env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(n, 8));
-
   let lastError = null;
   let lastSent = 0;
-  for (const dev of order) {
-    try {
-      generator = await pipeline("text-generation", repo, {
-        device: dev,
-        dtype: "q4",
-        model_file_name: "decoder_model_merged",   // → onnx/decoder_model_merged_q4.onnx
-        progress_callback: (p) => {
-          if (p.status !== "progress") return;
-          const now = performance.now();
-          if (now - lastSent < 250) return;        // 送りすぎない
-          lastSent = now;
-          self.postMessage({ type: "progress", file: (p.file || "").split("/").pop(), pct: Math.round(p.progress ?? 0) });
-        },
-      });
-      self.postMessage({ type: "ready", device: dev, fellBack: dev !== order[0] });
-      return;
-    } catch (err) {
-      generator = null;
-      lastError = err;
+
+  try {
+    const L = await getLib(key);
+    const n = Number.isFinite(threads) ? Math.floor(threads) : 1;
+    L.env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(n, 8));
+
+    for (const dev of order) {
+      try {
+        const options = {
+          device: dev,
+          dtype,
+          progress_callback: (p) => {
+            if (p.status !== "progress") return;
+            const now = performance.now();
+            if (now - lastSent < 250) return;   // 送りすぎない
+            lastSent = now;
+            self.postMessage({ type: "progress", file: (p.file || "").split("/").pop(), pct: Math.round(p.progress ?? 0) });
+          },
+        };
+        if (modelFile) options.model_file_name = modelFile;   // s1 normal のみ
+        generator = await L.pipeline("text-generation", repo, options);
+        self.postMessage({ type: "ready", device: dev, fellBack: dev !== order[0] });
+        return;
+      } catch (err) {
+        generator = null;
+        lastError = err;
+      }
     }
+  } catch (err) {
+    lastError = err;
   }
   self.postMessage({ type: "error", phase: "load", message: String(lastError?.message ?? lastError) });
 }
@@ -74,7 +97,8 @@ async function generate({ id, messages, mode }) {
   const prompt = buildPrompt([system, ...turns]);
 
   try {
-    const streamer = new TextStreamer(generator.tokenizer, {
+    const L = await getLib(libKey);
+    const streamer = new L.TextStreamer(generator.tokenizer, {
       skip_prompt: true,
       skip_special_tokens: true,
       callback_function: (text) => self.postMessage({ type: "token", id, text }),

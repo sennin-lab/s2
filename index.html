@@ -35,6 +35,7 @@
     --shadow-1:0 1px 2px rgba(20,22,40,.14), 0 1px 3px 1px rgba(20,22,40,.08);
     --shadow-2:0 2px 6px 2px rgba(20,22,40,.10), 0 1px 2px rgba(20,22,40,.20);
     --std:cubic-bezier(.2,0,0,1);
+    --spring:cubic-bezier(.34,1.56,.64,1);
     --emph:cubic-bezier(.2,0,0,1);
     --emph-dec:cubic-bezier(.05,.7,.1,1);
     --font:"Roboto","Noto Sans JP","Hiragino Sans","Yu Gothic UI",system-ui,sans-serif;
@@ -67,7 +68,8 @@
     background:var(--surface); transition:box-shadow .3s var(--std);
   }
   .app-bar.elevated{ box-shadow:var(--shadow-1); }
-  .app-title{ flex:1; min-width:0; margin:0 0 0 4px; font-size:22px; font-weight:500; letter-spacing:0; }
+  .app-title{ flex:1; min-width:0; margin:0 0 0 4px; font-size:20px; font-weight:500; letter-spacing:0; }
+  @media (max-width:600px){ .app-title{ font-size:16px; } }
 
   .icon-btn{
     position:relative; width:44px; height:44px; flex:0 0 auto; border:0; border-radius:50%;
@@ -88,15 +90,7 @@
 
   /* ---------- ツールバー（モード切替・状態） ---------- */
   .toolbar{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 16px 6px; }
-  .segmented{ display:inline-flex; border:1px solid var(--outline); border-radius:999px; overflow:hidden; }
-  .segmented button{
-    height:36px; padding:0 14px; border:0; background:transparent; color:var(--on-surface-variant);
-    font-size:14px; transition:background .25s var(--std), color .25s;
-  }
-  .segmented button + button{ border-left:1px solid var(--outline); }
-  .segmented button:hover:not(:disabled){ background:rgba(63,81,181,.08); }
-  .segmented button[aria-checked="true"]{ background:var(--primary-container); color:var(--on-primary-container); font-weight:500; }
-  .segmented button:disabled{ opacity:.5; }
+  .toolbar.hidden{ display:none; }
 
   .model-status{ margin-left:auto; display:flex; align-items:center; gap:8px; min-width:0; font-size:13px; color:var(--on-surface-variant); }
   .model-status #statusText{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -151,6 +145,12 @@
   }
   @keyframes caret{ 50%{ opacity:0; } }
   .msg-foot{ display:flex; align-items:center; gap:6px; min-height:32px; margin-top:0; font-size:13px; color:var(--on-surface-variant); }
+  .regen{ display:inline-flex; align-items:center; gap:4px; height:30px; padding:0 10px 0 8px; border:0; border-radius:15px; background:transparent; color:var(--primary); font-size:13px; font-weight:500; transition:background .2s; }
+  .regen:hover:not(:disabled){ background:rgba(63,81,181,.08); }
+  .regen:disabled{ opacity:.38; }
+  .regen svg{ width:18px; height:18px; }
+  .loader{ height:4px; border-radius:2px; overflow:hidden; background:var(--primary-container); position:relative; }
+  .loader::after{ content:""; position:absolute; top:0; bottom:0; left:-40%; width:40%; background:var(--primary); animation:indet 1.4s var(--std) infinite; }
   .msg-foot:empty{ display:none; }
   .err{ color:var(--error); }
 
@@ -163,6 +163,16 @@
   /* ---------- 入力欄 ---------- */
   .composer{ padding:8px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--surface); }
   .composer-inner{ max-width:760px; margin:0 auto; display:flex; align-items:center; gap:8px; }
+  .mode-select{
+    flex:0 0 auto; height:56px; padding:0 34px 0 16px; border:0; border-radius:28px; outline:none;
+    background-color:var(--surface-high); font-size:14px; color:var(--on-surface); cursor:pointer;
+    appearance:none; -webkit-appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z' fill='%234A4D59'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 8px center; background-size:20px;
+    transition:box-shadow .2s var(--std);
+  }
+  .mode-select:focus-visible{ box-shadow:inset 0 -2px 0 var(--primary); }
+  .mode-select:disabled{ opacity:.6; cursor:default; }
   .field{
     flex:1; min-width:0; height:56px; padding:0 20px; border:0; border-radius:28px;
     background:var(--surface-high); font-size:16px; outline:none;
@@ -181,6 +191,7 @@
   .send:disabled{ background:rgba(26,27,32,.12); color:rgba(26,27,32,.38); box-shadow:none; }
 
   /* ---------- ダイアログ・ドロワー（ネイティブ dialog をアニメーション付きで使用） ---------- */
+  dialog:focus, dialog:focus-visible{ outline:none; }
   dialog{
     padding:0; border:0; border-radius:28px; background:var(--surface-container-high); color:var(--on-surface);
     box-shadow:var(--shadow-2); width:min(560px, calc(100vw - 32px)); max-width:none;
@@ -312,6 +323,60 @@
   @keyframes msgIn{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:none; } }
   @keyframes fadeUp{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
 
+  /* ---------- 入力中：入力欄を伸ばし、モード選択を格納する ---------- */
+  .composer-inner{ gap:0; }
+  .mode-wrap{
+    flex:0 0 auto; max-width:132px; margin-right:8px; overflow:hidden;
+    transition:max-width .5s var(--emph), margin .5s var(--emph), opacity .3s var(--std), transform .45s var(--emph-dec);
+  }
+  .composer.is-typing .mode-wrap{
+    max-width:0; margin-right:0; opacity:0; transform:translateX(-16px) scale(.9); pointer-events:none;
+  }
+  .send{ margin-left:8px; }
+  .send:not(:disabled){ animation:sendIn .5s var(--spring) both; }
+
+  /* ---------- 押したときのリップル（M3 の状態レイヤー風） ---------- */
+  .icon-btn,.send,.btn-text,.btn-filled,.btn-tonal,.btn-outlined,.chip,.regen,.opt,.hist-open,.text-btn-sm,.snackbar #snackAction{
+    position:relative; overflow:hidden;
+  }
+  .ripple{
+    position:absolute; border-radius:50%; background:currentColor; opacity:.18; transform:scale(0);
+    pointer-events:none; animation:ripple .6s var(--std) forwards;
+  }
+  @keyframes ripple{ to{ transform:scale(1); opacity:0; } }
+
+  /* ---------- 動きの強化 ---------- */
+  .app-bar{ animation:slideDown .55s var(--emph-dec) both; }
+  .composer{ animation:slideUp .55s .1s var(--emph-dec) both; }
+  .msg.user .bubble{ animation:bubbleIn .5s var(--spring) both; }
+  .msg.bot .bubble{ animation:fadeUp .45s var(--emph-dec) both; }
+  .empty-icon{ animation:fadeUp .5s var(--emph-dec) both, floatY 3.4s var(--std) .5s infinite; }
+  .status-dot.loading{ animation:ring 1.4s var(--std) infinite; }
+  .chip:hover:not(:disabled){ transform:translateY(-2px); box-shadow:var(--shadow-1); }
+  .btn-filled:hover:not(:disabled),.btn-tonal:hover:not(:disabled){ transform:translateY(-1px); }
+  .switch::after{ transition:transform .45s var(--spring), width .25s var(--std), height .25s var(--std), margin .25s var(--std), background .25s; }
+  .opt .radio{ transition:border-color .25s var(--std), transform .35s var(--spring); }
+  .opt:active:not(:disabled) .radio{ transform:scale(.85); }
+  dialog{
+    transition:opacity .25s var(--std), transform .5s var(--spring),
+               overlay .5s allow-discrete, display .5s allow-discrete;
+  }
+  .snackbar{ transition:opacity .25s var(--std), transform .5s var(--spring); }
+  .hist-item{ animation:fadeUp .4s var(--emph-dec) both; animation-delay:calc(var(--i) * 40ms); }
+  .field{ transition:box-shadow .25s var(--std), background .25s var(--std); }
+  .field:focus{ background:#EFEFF7; }
+
+  @keyframes bubbleIn{
+    0%{ opacity:0; transform:translateY(14px) scale(.85); }
+    60%{ opacity:1; transform:translateY(-2px) scale(1.02); }
+    100%{ transform:none; }
+  }
+  @keyframes sendIn{ from{ transform:scale(.6) rotate(-25deg); } to{ transform:none; } }
+  @keyframes floatY{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-6px); } }
+  @keyframes ring{ 0%{ box-shadow:0 0 0 0 rgba(63,81,181,.5); } 100%{ box-shadow:0 0 0 10px rgba(63,81,181,0); } }
+  @keyframes slideDown{ from{ opacity:0; transform:translateY(-100%); } to{ opacity:1; transform:none; } }
+  @keyframes slideUp{ from{ opacity:0; transform:translateY(28px); } to{ opacity:1; transform:none; } }
+
   @media (prefers-reduced-motion: reduce){
     *,*::before,*::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   }
@@ -324,14 +389,12 @@
     <button id="menuBtn" class="icon-btn" aria-label="チャット履歴を開く" title="チャット履歴"><span data-icon="menu"></span></button>
     <h1 class="app-title">senninai</h1>
     <button id="newBtn" class="icon-btn" aria-label="新しいチャット" title="新しいチャット"><span data-icon="add"></span></button>
-    <button id="exportBtn" class="icon-btn" aria-label="会話を書き出す" title="会話を書き出す"><span data-icon="download"></span></button>
     <button id="settingsBtn" class="icon-btn" aria-label="設定" title="設定"><span data-icon="tune"></span></button>
   </header>
 
   <div id="topLinear" class="linear" hidden><div id="topBar" class="linear-bar"></div></div>
 
-  <div class="toolbar">
-    <div id="modes" class="segmented" role="radiogroup" aria-label="応答の長さ"></div>
+  <div id="toolbar" class="toolbar hidden">
     <div class="model-status">
       <span id="statusDot" class="status-dot"></span>
       <span id="statusText" aria-live="polite">読み込み待ち</span>
@@ -351,8 +414,14 @@
     </div>
   </main>
 
-  <div class="composer">
+  <div id="composer" class="composer">
     <form id="form" class="composer-inner" autocomplete="off">
+      <div class="mode-wrap"><select id="modeSelect" class="mode-select" aria-label="応答の長さ" title="応答の長さ">
+        <option value="slim">slim</option>
+        <option value="normal">normal</option>
+        <option value="pro">pro</option>
+        <option value="max">max</option>
+      </select></div>
       <input id="input" class="field" type="text" maxlength="1000" placeholder="英語でメッセージを入力" aria-label="メッセージ" enterkeyhint="send">
       <button id="sendBtn" class="send" type="button" aria-label="送信" disabled><span data-icon="send"></span></button>
     </form>
@@ -428,7 +497,7 @@
     <h2 id="modelTitle">AI モデルをダウンロード</h2>
     <div class="dlg-body">
       <p id="dlDesc" class="note"></p>
-      <p class="note">約 200MB のデータを一度だけ取得します。Wi-Fi に接続してから行うのがおすすめです。取得後は、通信がなくてもチャットできます。</p>
+      <p class="note">モデルのデータを一度だけ取得します。容量が大きいため、Wi-Fi に接続してから行うのがおすすめです。取得後は、通信がなくてもチャットできます。</p>
       <div class="linear" id="dlLinear"><div id="dlBar" class="linear-bar"></div></div>
       <p id="dlText" class="note" aria-live="polite"></p>
     </div>
@@ -436,6 +505,15 @@
       <button id="dlLater" class="btn-text">あとで</button>
       <button id="dlAction" class="btn-filled">ダウンロード</button>
     </div>
+  </div>
+</dialog>
+
+<!-- モデル読み込み中（閉じられない） -->
+<dialog id="loadDlg" class="sm" aria-labelledby="loadTitle" aria-busy="true">
+  <div class="dlg">
+    <h2 id="loadTitle">モデルを読み込み中</h2>
+    <div class="loader" aria-hidden="true"></div>
+    <p>しばらくお待ちください。初回は数十秒かかることがあります。</p>
   </div>
 </dialog>
 
@@ -461,29 +539,34 @@
 
 // ====== 設定 ======
 // repo が null のモデルは「準備中」として選べません（リポジトリ名は画面に出しません）。
+// lib: 推論に使う transformers.js 版（worker.js の LIBS と対応）
+// dtype / modelFile: 読み込み設定。modelFile は s1 normal 専用の指定。
+// emptyThink: Qwen3 の思考モードを切る（直接答えさせる）
 const MODELS = {
-  "s1-normal": { label: "s1 normal", note: "標準の応答（おすすめ）", repo: "senninsugar1/senninai-en" },
-  "s1-pro":    { label: "s1 pro",    note: "準備中",                 repo: null },
-  "s1-max":    { label: "s1 max",    note: "準備中",                 repo: null },
+  "s1-normal": {
+    label: "s1 normal", note: "標準の応答（おすすめ）", size: "約 200MB",
+    repo: "senninsugar1/senninai-en", lib: "v3", dtype: "q4", modelFile: "decoder_model_merged", emptyThink: false,
+    files: ["config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json", "onnx/decoder_model_merged_q4.onnx"],
+  },
+  "s1-plus": {
+    label: "s1 plus", note: "Qwen3-0.6B ベースの軽量モデル", size: "容量は取得時に表示",
+    repo: "onnx-community/Qwen3-0.6B-ONNX", lib: "v4", dtype: "q4f16", modelFile: null, emptyThink: true,
+    files: ["config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model_q4f16.onnx"],
+  },
+  "s1-pro": { label: "s1 pro", note: "準備中", size: "", repo: null, files: [] },
+  "s1-max": { label: "s1 max", note: "準備中", size: "", repo: null, files: [] },
 };
 const DEFAULT_MODEL = "s1-normal";
 const REV = "main";
 // transformers.js が読むキャッシュ名と一致させる（ここに保存すると再取得されない）
 const CACHE_NAME = "transformers-cache";
-const FILES = [
-  "config.json",
-  "generation_config.json",
-  "tokenizer.json",
-  "tokenizer_config.json",
-  "onnx/decoder_model_merged_q4.onnx",
-];
 const fileUrl = (repo, f) => `https://huggingface.co/${repo}/resolve/${REV}/${f}`;
 
 const DEVICES = [
   { id: "wasm",   label: "CPU（WASM）",   sub: "どの端末でも動作します" },
   { id: "webgpu", label: "GPU（WebGPU）", sub: "対応ブラウザで高速に動きます" },
 ];
-const MODE_LABELS = { slim: "短め", normal: "標準", pro: "長め", max: "最長" };
+const MODE_LABELS = { slim: "slim", normal: "normal", pro: "pro", max: "max" };
 const TIERS = {
   high: { mode: "pro",    gpu: true,  label: "高性能" },
   mid:  { mode: "normal", gpu: true,  label: "標準" },
@@ -510,6 +593,7 @@ const ICON = {
   download: "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z",
   tune:     "M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z",
   chat:     "M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z",
+  refresh:  "M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
   copy:     "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
 };
 const svgIcon = (name, size = 24) =>
@@ -537,8 +621,9 @@ const sleep = (ms, signal) => new Promise((res, rej) => {
 const abortError = () => new DOMException("Aborted", "AbortError");
 
 // ====== 要素 ======
-const thread = $("thread"), messagesEl = $("messages"), chipsEl = $("chips"), modesEl = $("modes");
-const input = $("input"), sendBtn = $("sendBtn"), newBtn = $("newBtn"), exportBtn = $("exportBtn");
+const thread = $("thread"), messagesEl = $("messages"), chipsEl = $("chips"), modeSelect = $("modeSelect");
+const input = $("input"), sendBtn = $("sendBtn"), newBtn = $("newBtn"), toolbar = $("toolbar");
+const loadDlg = $("loadDlg");
 const appBar = $("appBar"), topLinear = $("topLinear"), topBar = $("topBar");
 const statusDot = $("statusDot"), statusText = $("statusText"), statusAction = $("statusAction");
 const drawer = $("drawer"), historyEl = $("history");
@@ -611,6 +696,11 @@ function askConfirm(title, body, okLabel = "削除") {
 
 // 背景クリックで閉じる / data-close の閉じるボタン
 document.querySelectorAll("dialog").forEach(d => {
+  if (d.id === "loadDlg") {
+    // 読み込み中は閉じさせない（Esc も無効）
+    d.addEventListener("cancel", e => e.preventDefault());
+    return;
+  }
   d.addEventListener("click", e => { if (e.target === d) d.close(); });
 });
 document.querySelectorAll("[data-close]").forEach(b => {
@@ -633,6 +723,25 @@ function copyButton(text) {
     catch { toast("コピーできませんでした"); }
   };
   return b;
+}
+function regenButton() {
+  const b = el("button", "regen");
+  b.innerHTML = `${svgIcon("refresh", 18)}<span>再生成</span>`;
+  b.setAttribute("aria-label", "この返答を再生成");
+  b.onclick = regenerate;
+  return b;
+}
+function clearRegen() {
+  messagesEl.querySelectorAll(".regen").forEach(b => b.remove());
+}
+function regenerate() {
+  if (busy || modelState !== "ready") return;
+  const c = activeChat();
+  if (!c || c.messages.at(-1)?.role !== "assistant") return;
+  c.messages.pop();              // 最後の返答を捨てて、同じ質問にもう一度答えさせる
+  save();
+  messagesEl.lastElementChild?.remove();
+  runGeneration(c);
 }
 function userRow(text) {
   const row = el("div", "msg user");
@@ -659,6 +768,7 @@ function renderThread() {
   const msgs = activeChat()?.messages ?? [];
   thread.classList.toggle("is-empty", msgs.length === 0);
   messagesEl.replaceChildren(...msgs.map(m => m.role === "user" ? userRow(m.content) : botRow(m.content)));
+  if (msgs.at(-1)?.role === "assistant") messagesEl.lastElementChild?.querySelector(".msg-foot")?.append(regenButton());
   thread.scrollTop = thread.scrollHeight;
 }
 
@@ -673,19 +783,11 @@ function buildChips() {
 
 // ====== 描画：モード・状態 ======
 function buildModes() {
-  for (const [key, label] of Object.entries(MODE_LABELS)) {
-    const b = el("button", null, label);
-    b.dataset.mode = key;
-    b.setAttribute("role", "radio");
-    b.onclick = () => setMode(key);
-    modesEl.append(b);
-  }
+  modeSelect.addEventListener("change", () => setMode(modeSelect.value));
 }
 function renderModes() {
-  modesEl.querySelectorAll("button").forEach(b => {
-    b.setAttribute("aria-checked", String(b.dataset.mode === store.mode));
-    b.disabled = busy;
-  });
+  modeSelect.value = store.mode;
+  modeSelect.disabled = busy;
 }
 function setMode(key) {
   if (busy || store.mode === key) return;
@@ -720,9 +822,7 @@ function renderStatus() {
   } else if (modelState === "loading") {
     kind = "loading"; text = "モデルを読み込み中…";
   } else if (modelState === "ready") {
-    kind = "ready";
-    text = loadedDevice === "webgpu" ? "準備完了（GPU）" : "準備完了（CPU）";
-    if (!navigator.onLine) text += "・オフライン";
+    kind = "ready";          // 準備完了のときは何も表示しない
   } else if (modelState === "error") {
     kind = "error"; text = "読み込みに失敗しました";
     action = { label: "再試行", run: startModelLoad };
@@ -732,6 +832,7 @@ function renderStatus() {
   }
   statusDot.className = `status-dot ${kind}`;
   statusText.textContent = text;
+  toolbar.classList.toggle("hidden", kind === "ready");
   statusAction.hidden = !action;
   if (action) { statusAction.textContent = action.label; statusAction.onclick = action.run; }
 }
@@ -745,9 +846,10 @@ function renderTopLinear() {
 
 function renderSendState() {
   const ready = modelState === "ready";
+  $("composer").classList.toggle("is-typing", input.value.length > 0);
   input.disabled = busy;
   sendBtn.disabled = busy || !ready || !input.value.trim();
-  input.placeholder = ready ? "英語でメッセージを入力" : "モデルの準備ができると入力できます";
+  input.placeholder = ready ? "英語でメッセージを入力" : "準備中…";
   newBtn.disabled = busy;
 }
 
@@ -797,10 +899,15 @@ function startModelLoad() {
   currentSig = sigNow();
   modelState = "loading";
   modelError = "";
+  if (!loadDlg.open) loadDlg.showModal();
   renderAll();
   worker.postMessage({
     type: "load",
     repo: m.repo,
+    libKey: m.lib,
+    dtype: m.dtype,
+    modelFile: m.modelFile,
+    emptyThink: m.emptyThink,
     device: store.settings.device,
     threads: crossOriginIsolated ? Math.min(probe().cores, 4) : 1,
   });
@@ -815,6 +922,7 @@ function onWorkerMessage(e) {
     case "ready":
       modelState = "ready";
       loadedDevice = d.device;
+      if (loadDlg.open) loadDlg.close();
       renderAll();
       if (d.fellBack) toast("GPU を使えなかったため CPU で動かします");
       break;
@@ -846,6 +954,7 @@ function onWorkerMessage(e) {
 function onLoadError(message) {
   modelState = "error";
   modelError = friendly(message);
+  if (loadDlg.open) loadDlg.close();
   worker?.terminate();
   worker = null;
   currentSig = "";
@@ -866,6 +975,7 @@ function takePending() {
 }
 function runGeneration(c) {
   if (modelState !== "ready" || !worker) { toast("モデルの準備ができると入力できます"); return; }
+  clearRegen();
   const ui = startBotRow();
   busy = true;
   pending = { id: ++reqSeq, chat: c, ui, text: "", node: null };
@@ -884,7 +994,8 @@ function finishReply() {
   if (!reply) { showReplyError(p, "応答がありませんでした"); return; }
   p.ui.row.classList.remove("streaming");
   p.ui.bubble.textContent = reply;
-  p.ui.foot.replaceChildren(copyButton(reply));
+  clearRegen();
+  p.ui.foot.replaceChildren(copyButton(reply), regenButton());
   p.chat.messages.push({ role: "assistant", content: reply });
   bumpChat(p.chat);
   save();
@@ -943,7 +1054,7 @@ async function refreshCached() {
   const urls = new Set((await cache.keys()).map(r => r.url));
   for (const key of Object.keys(MODELS)) {
     const repo = MODELS[key].repo;
-    cached[key] = !!repo && FILES.every(f => urls.has(fileUrl(repo, f)));
+    cached[key] = !!repo && MODELS[key].files.every(f => urls.has(fileUrl(repo, f)));
   }
 }
 
@@ -961,7 +1072,7 @@ function startDownload(key) {
 
   const ctrl = new AbortController();
   dl.active = key; dl.ctrl = ctrl; dl.error = ""; dl.errorKey = null;
-  dl.files = FILES.map(name => ({ name, size: 0, loaded: 0, state: "waiting" }));
+  dl.files = m.files.map(name => ({ name, size: 0, loaded: 0, state: "waiting" }));
   navigator.storage?.persist?.().catch(() => {});   // 保存データを勝手に消されにくくする
   renderAll();
 
@@ -1081,11 +1192,11 @@ function renderDownloadUI() {
   const done = dl.files.filter(f => f.state === "done").length;
   dlBar.style.width = pct + "%";
   if (dl.active) {
-    const idx = Math.min(done + 1, FILES.length);
+    const idx = Math.min(done + 1, dl.files.length);
     const total = dl.files.reduce((a, f) => a + f.size, 0);
     const got = dl.files.reduce((a, f) => a + (f.state === "done" ? f.size : Math.min(f.loaded, f.size)), 0);
     const sizeText = total ? `（${fmtMB(got)} / ${fmtMB(total)}）` : "";
-    dlText.textContent = `${MODELS[dl.active].label} をダウンロード中 · ファイル ${idx}/${FILES.length} · ${pct}%${sizeText}`;
+    dlText.textContent = `${MODELS[dl.active].label} をダウンロード中 · ファイル ${idx}/${dl.files.length} · ${pct}%${sizeText}`;
     dlAction.textContent = "中止";
   } else if (dl.error && dl.errorKey === key) {
     dlText.textContent = `失敗しました：${dl.error}`;
@@ -1126,7 +1237,7 @@ async function deleteModel(key) {
     `${MODELS[key].label} のデータをこの端末から削除します。再び使うには、もう一度ダウンロードが必要です。`);
   if (!ok) return;
   const cache = await caches.open(CACHE_NAME);
-  await Promise.all(FILES.map(f => cache.delete(fileUrl(MODELS[key].repo, f))));
+  await Promise.all(MODELS[key].files.map(f => cache.delete(fileUrl(MODELS[key].repo, f))));
   if (currentSig.startsWith(key + "|")) {
     worker?.terminate();
     worker = null;
@@ -1165,7 +1276,7 @@ function modelRow(key) {
   else if (dl.queue.includes(key)) sub = "待機中";
   else if (cached[key]) sub = "保存済み · オフラインでも使えます";
   else if (dl.error && dl.errorKey === key) sub = `失敗：${dl.error}`;
-  else sub = "未ダウンロード · 約 200MB";
+  else sub = `未ダウンロード · ${m.size}`;
 
   const row = el("div", "model-row");
   row.append(option({
@@ -1316,21 +1427,6 @@ function newChat() {
 newBtn.onclick = newChat;
 $("drawerNew").onclick = () => { newChat(); drawer.close(); };
 
-exportBtn.onclick = () => {
-  const c = activeChat();
-  if (!c?.messages.length) { toast("書き出す会話がありません"); return; }
-  const lines = [`# ${c.title || "senninai"}`, ""];
-  for (const m of c.messages) lines.push(`**${m.role === "user" ? "You" : "senninai"}:** ${m.content}`, "");
-  const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-  const a = el("a");
-  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
-  a.href = URL.createObjectURL(blob);
-  a.download = `senninai-${stamp}.md`;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
 
 // ====== 入力 ======
 input.addEventListener("input", renderSendState);
@@ -1341,6 +1437,20 @@ sendBtn.onclick = () => send();
 $("form").addEventListener("submit", e => e.preventDefault());
 
 thread.addEventListener("scroll", () => appBar.classList.toggle("elevated", thread.scrollTop > 2), { passive: true });
+
+// ====== 押下リップル ======
+document.addEventListener("pointerdown", e => {
+  const t = e.target.closest?.(".icon-btn,.send,.btn-text,.btn-filled,.btn-tonal,.btn-outlined,.chip,.regen,.opt,.hist-open,.text-btn-sm");
+  if (!t || t.disabled) return;
+  const r = t.getBoundingClientRect();
+  const size = Math.max(r.width, r.height) * 2.2;
+  const s = el("span", "ripple");
+  s.style.width = s.style.height = size + "px";
+  s.style.left = (e.clientX - r.left - size / 2) + "px";
+  s.style.top = (e.clientY - r.top - size / 2) + "px";
+  t.append(s);
+  s.addEventListener("animationend", () => s.remove());
+});
 
 // ====== PWA インストール ======
 let deferredPrompt = null;
