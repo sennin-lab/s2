@@ -88,7 +88,7 @@
   .linear.indeterminate .linear-bar{ width:40%; animation:indet 1.4s var(--std) infinite; }
   @keyframes indet{ from{ left:-40%; } to{ left:100%; } }
 
-  /* ---------- ツールバー（モード切替・状態） ---------- */
+  /* ---------- ツールバー（状態表示） ---------- */
   .toolbar{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 16px 6px; }
   .toolbar.hidden{ display:none; }
 
@@ -97,14 +97,53 @@
   .status-dot{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; background:var(--outline); transition:background .3s; }
   .status-dot.ready{ background:var(--success); }
   .status-dot.busy{ background:var(--primary); }
-  .status-dot.loading{ background:var(--primary); animation:pulse 1.2s var(--std) infinite; }
+  .status-dot.loading{ background:var(--primary); animation:ring 1.4s var(--std) infinite; }
   .status-dot.warn{ background:var(--warn); }
   .status-dot.error{ background:var(--error); }
-  @keyframes pulse{ 50%{ opacity:.3; } }
   .text-btn-sm{ height:28px; padding:0 8px; border:0; border-radius:14px; background:transparent; color:var(--primary); font-size:13px; font-weight:500; }
   .text-btn-sm:hover{ background:rgba(63,81,181,.08); }
 
-  /* ---------- スレッド ---------- */
+  /* ---------- ダウンロード通知（上部からせり下がるカード） ---------- */
+  .notice{
+    position:fixed; top:calc(12px + env(safe-area-inset-top)); left:50%; z-index:55;
+    width:min(520px, calc(100vw - 32px));
+    display:flex; align-items:center; gap:12px; padding:12px 8px 12px 16px;
+    border-radius:16px; background:var(--inverse-surface); color:var(--inverse-on-surface);
+    box-shadow:var(--shadow-2);
+    opacity:0; visibility:hidden; transform:translate(-50%, -150%);
+    transition:transform .5s var(--spring), opacity .3s var(--std), visibility .5s;
+  }
+  .notice.show{ opacity:1; visibility:visible; transform:translate(-50%, 0); }
+  .notice-main{ flex:1; min-width:0; }
+  .notice-title{ display:block; font-size:14px; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .notice .linear{ height:4px; border-radius:2px; background:rgba(255,255,255,.2); }
+  .notice .linear-bar{ background:#BAC4FF; transition:width .3s linear; }
+  .notice-action{
+    flex:0 0 auto; height:32px; padding:0 10px; border:0; border-radius:16px;
+    background:transparent; color:#BAC4FF; font-size:14px; font-weight:500; white-space:nowrap;
+  }
+  .notice-action:hover{ background:rgba(255,255,255,.08); }
+
+  /* ---------- 履歴サイドバー（左からスライド） ---------- */
+  .scrim{
+    position:fixed; inset:0; z-index:45; background:rgba(26,27,32,.36);
+    opacity:0; visibility:hidden; transition:opacity .3s var(--std), visibility .3s;
+  }
+  .scrim.show{ opacity:1; visibility:visible; }
+
+  .drawer{
+    position:fixed; top:0; bottom:0; left:0; z-index:50;
+    width:min(360px, 86vw); height:100%; display:flex; flex-direction:column;
+    padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);
+    background:var(--surface-low); color:var(--on-surface);
+    border-radius:0 28px 28px 0; box-shadow:var(--shadow-2);
+    transform:translateX(-102%); visibility:hidden;
+    transition:transform .42s var(--emph-dec), visibility .42s;
+  }
+  .drawer.open{ transform:none; visibility:visible; }
+  .drawer .dlg{ padding:20px 16px; gap:12px; }
+
+  /* ---------- 会話 ---------- */
   .thread{ flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 16px 8px; }
   .column{ max-width:760px; margin:0 auto; min-height:100%; display:flex; flex-direction:column; }
   .thread.is-empty .column{ justify-content:center; }
@@ -115,17 +154,17 @@
   .empty-icon{
     width:64px; height:64px; border-radius:20px; display:grid; place-items:center; margin-bottom:8px;
     background:var(--primary-container); color:var(--on-primary-container);
-    animation:fadeUp .45s var(--emph-dec) both;
+    animation:fadeUp .5s var(--emph-dec) both, floatY 3.4s var(--std) .5s infinite;
   }
   .empty h2{ margin:0; font-size:24px; font-weight:500; animation:fadeUp .45s .05s var(--emph-dec) both; }
   .empty p{ margin:0; max-width:380px; font-size:14px; color:var(--on-surface-variant); animation:fadeUp .45s .1s var(--emph-dec) both; }
   .chips{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:16px; }
   .chip{
     height:34px; padding:0 14px; border-radius:8px; border:1px solid var(--outline); background:var(--surface);
-    font-size:13px; transition:background .2s, transform .2s var(--emph-dec);
+    font-size:13px; transition:background .2s, transform .2s var(--emph-dec), box-shadow .2s;
     animation:fadeUp .4s var(--emph-dec) both; animation-delay:calc(var(--i) * 60ms + 150ms);
   }
-  .chip:hover:not(:disabled){ background:rgba(63,81,181,.08); }
+  .chip:hover:not(:disabled){ background:rgba(63,81,181,.08); transform:translateY(-2px); box-shadow:var(--shadow-1); }
   .chip:active{ transform:scale(.97); }
 
   .messages{ display:flex; flex-direction:column; padding-top:8px; }
@@ -136,8 +175,9 @@
   .msg.user .bubble{
     padding:10px 16px; border-radius:20px 20px 4px 20px;
     background:var(--primary-container); color:var(--on-primary-container);
+    animation:bubbleIn .5s var(--spring) both;
   }
-  .msg.bot .bubble{ max-width:100%; padding:4px 2px; font-size:16px; line-height:1.75; }
+  .msg.bot .bubble{ max-width:100%; padding:4px 2px; font-size:16px; line-height:1.75; animation:fadeUp .45s var(--emph-dec) both; }
   .msg.bot.error .bubble{ color:var(--on-surface-variant); }
   .msg.streaming .bubble::after{
     content:""; display:inline-block; width:2px; height:1em; margin-left:2px; vertical-align:-.15em;
@@ -149,8 +189,6 @@
   .regen:hover:not(:disabled){ background:rgba(63,81,181,.08); }
   .regen:disabled{ opacity:.38; }
   .regen svg{ width:18px; height:18px; }
-  .loader{ height:4px; border-radius:2px; overflow:hidden; background:var(--primary-container); position:relative; }
-  .loader::after{ content:""; position:absolute; top:0; bottom:0; left:-40%; width:40%; background:var(--primary); animation:indet 1.4s var(--std) infinite; }
   .msg-foot:empty{ display:none; }
   .err{ color:var(--error); }
 
@@ -161,44 +199,73 @@
   @keyframes bounce{ 0%,60%,100%{ transform:translateY(0); opacity:.35; } 30%{ transform:translateY(-4px); opacity:1; } }
 
   /* ---------- 入力欄 ---------- */
-  .composer{ padding:8px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--surface); }
-  .composer-inner{ max-width:760px; margin:0 auto; display:flex; align-items:center; gap:8px; }
+  .composer{ position:relative; padding:8px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--surface); animation:slideUp .55s .1s var(--emph-dec) both; }
+  .composer-inner{ position:relative; max-width:760px; margin:0 auto; display:flex; align-items:center; gap:0; }
+  .composer-inner > .send{ margin-left:8px; }
+
+  /* 応答の長さ（独自プルダウン） */
+  .mode-wrap{
+    flex:0 0 auto; max-width:132px; margin-right:8px; overflow:hidden;
+    transition:max-width .5s var(--emph), margin .5s var(--emph), opacity .3s var(--std), transform .45s var(--emph-dec);
+  }
+  .composer.is-typing .mode-wrap{
+    max-width:0; margin-right:0; opacity:0; transform:translateX(-16px) scale(.9); pointer-events:none;
+  }
   .mode-select{
-    flex:0 0 auto; height:56px; padding:0 34px 0 16px; border:0; border-radius:28px; outline:none;
-    background-color:var(--surface-high); font-size:14px; color:var(--on-surface); cursor:pointer;
-    appearance:none; -webkit-appearance:none;
+    display:flex; align-items:center; width:auto; height:56px; padding:0 34px 0 16px; border:0; border-radius:28px;
+    background-color:var(--surface-high); font-size:14px; color:var(--on-surface); text-align:left; white-space:nowrap;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z' fill='%234A4D59'/%3E%3C/svg%3E");
     background-repeat:no-repeat; background-position:right 8px center; background-size:20px;
-    transition:box-shadow .2s var(--std);
+    transition:box-shadow .2s var(--std), background-color .2s;
   }
+  .mode-select:hover:not(:disabled){ background-color:var(--surface-highest); }
   .mode-select:focus-visible{ box-shadow:inset 0 -2px 0 var(--primary); }
   .mode-select:disabled{ opacity:.6; cursor:default; }
+
+  .mode-menu{
+    position:absolute; left:0; bottom:calc(100% + 8px); z-index:30; min-width:150px; margin:0; padding:8px;
+    list-style:none; border-radius:16px; background:var(--surface-container-high); box-shadow:var(--shadow-2);
+    transform-origin:bottom left; transform:translateY(10px) scale(.92);
+    opacity:0; visibility:hidden;
+    transition:opacity .2s var(--std), transform .3s var(--emph-dec), visibility .3s;
+  }
+  .mode-menu.open{ opacity:1; visibility:visible; transform:none; }
+  .mode-menu li{
+    display:flex; align-items:center; min-height:44px; padding:0 14px; border-radius:12px;
+    font-size:14px; cursor:pointer; opacity:0; transform:translateY(6px);
+    transition:opacity .15s var(--std), transform .25s var(--emph-dec), background .15s var(--std);
+  }
+  .mode-menu.open li{ opacity:1; transform:none; transition-delay:calc(var(--i) * 30ms); }
+  .mode-menu li:hover{ background:rgba(63,81,181,.08); }
+  .mode-menu li[aria-selected="true"]{ background:var(--primary-container); color:var(--on-primary-container); }
+
   .field{
     flex:1; min-width:0; height:56px; padding:0 20px; border:0; border-radius:28px;
     background:var(--surface-high); font-size:16px; outline:none;
-    transition:box-shadow .2s var(--std), background .2s;
+    transition:box-shadow .25s var(--std), background .25s var(--std);
   }
   .field::placeholder{ color:var(--on-surface-variant); opacity:.9; }
-  .field:focus{ box-shadow:inset 0 -2px 0 var(--primary); }
+  .field:focus{ box-shadow:inset 0 -2px 0 var(--primary); background:#EFEFF7; }
   .field:disabled{ opacity:.6; }
   .send{
     width:56px; height:56px; flex:0 0 auto; border:0; border-radius:50%;
     background:var(--primary); color:var(--on-primary); display:grid; place-items:center; box-shadow:var(--shadow-1);
     transition:transform .2s var(--emph-dec), box-shadow .2s, background .2s;
   }
+  .send:not(:disabled){ animation:sendIn .5s var(--spring) both; }
   .send:hover:not(:disabled){ box-shadow:var(--shadow-2); }
   .send:active:not(:disabled){ transform:scale(.9); }
   .send:disabled{ background:rgba(26,27,32,.12); color:rgba(26,27,32,.38); box-shadow:none; }
 
-  /* ---------- ダイアログ・ドロワー（ネイティブ dialog をアニメーション付きで使用） ---------- */
+  /* ---------- ダイアログ（設定・モデル・確認） ---------- */
   dialog:focus, dialog:focus-visible{ outline:none; }
   dialog{
     padding:0; border:0; border-radius:28px; background:var(--surface-container-high); color:var(--on-surface);
     box-shadow:var(--shadow-2); width:min(560px, calc(100vw - 32px)); max-width:none;
     max-height:min(88dvh, 760px); margin:auto; overflow:hidden;
     opacity:0; transform:translateY(24px) scale(.96);
-    transition:opacity .2s var(--std), transform .32s var(--emph-dec),
-               overlay .32s allow-discrete, display .32s allow-discrete;
+    transition:opacity .25s var(--std), transform .5s var(--spring),
+               overlay .5s allow-discrete, display .5s allow-discrete;
   }
   dialog[open]{ display:flex; flex-direction:column; opacity:1; transform:none; }
   @starting-style{ dialog[open]{ opacity:0; transform:translateY(24px) scale(.96); } }
@@ -221,21 +288,12 @@
     dialog.sheet .dlg{ padding:20px 20px calc(20px + env(safe-area-inset-bottom)); }
   }
 
-  /* 履歴ドロワー（左からスライド） */
-  dialog.drawer{
-    margin:0; top:0; bottom:0; left:0; right:auto; width:min(360px, 86vw); height:100dvh; max-height:none;
-    border-radius:0 28px 28px 0; background:var(--surface-low); transform:translateX(-100%);
-  }
-  dialog.drawer[open]{ transform:none; }
-  @starting-style{ dialog.drawer[open]{ transform:translateX(-100%); } }
-  dialog.drawer .dlg{ padding:20px 16px; gap:12px; }
-
   .note{ margin:0; font-size:13px; color:var(--on-surface-variant); line-height:1.65; }
 
   .history{ list-style:none; margin:0; padding:0; flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:2px; }
   .hist-item{
     display:flex; align-items:center; gap:4px; padding-right:4px; border-radius:16px;
-    transition:background .2s var(--std); animation:fadeUp .35s var(--emph-dec) both; animation-delay:calc(var(--i) * 30ms);
+    transition:background .2s var(--std); animation:fadeUp .4s var(--emph-dec) both; animation-delay:calc(var(--i) * 40ms);
   }
   .hist-item:hover{ background:rgba(63,81,181,.08); }
   .hist-item.active{ background:var(--primary-container); color:var(--on-primary-container); }
@@ -261,12 +319,13 @@
   .opt .opt-text{ flex:1; min-width:0; }
   .opt .opt-title{ display:block; font-size:15px; }
   .opt .opt-sub{ display:block; font-size:13px; color:var(--on-surface-variant); line-height:1.5; }
-  .radio{ position:relative; width:20px; height:20px; flex:0 0 auto; border-radius:50%; border:2px solid var(--on-surface-variant); transition:border-color .2s; }
+  .radio{ position:relative; width:20px; height:20px; flex:0 0 auto; border-radius:50%; border:2px solid var(--on-surface-variant); transition:border-color .25s var(--std), transform .35s var(--spring); }
   .opt[aria-checked="true"] .radio{ border-color:var(--primary); }
   .opt[aria-checked="true"] .radio::after{
     content:""; position:absolute; inset:3px; border-radius:50%; background:var(--primary);
     animation:pop .35s var(--emph-dec) both;
   }
+  .opt:active:not(:disabled) .radio{ transform:scale(.85); }
   @keyframes pop{ from{ transform:scale(0); } to{ transform:scale(1); } }
 
   .model-row{ display:flex; align-items:center; gap:4px; }
@@ -282,11 +341,11 @@
   .btn-text.danger{ color:var(--error); }
   .btn-text.danger:hover:not(:disabled){ background:rgba(179,38,30,.08); }
   .btn-filled{ background:var(--primary); color:var(--on-primary); }
-  .btn-filled:hover:not(:disabled){ box-shadow:var(--shadow-1); }
+  .btn-filled:hover:not(:disabled){ box-shadow:var(--shadow-1); transform:translateY(-1px); }
   .btn-filled.danger{ background:var(--error); }
   .btn-filled:disabled{ background:rgba(26,27,32,.12); color:rgba(26,27,32,.38); }
   .btn-tonal{ background:var(--primary-container); color:var(--on-primary-container); }
-  .btn-tonal:hover:not(:disabled){ box-shadow:var(--shadow-1); }
+  .btn-tonal:hover:not(:disabled){ box-shadow:var(--shadow-1); transform:translateY(-1px); }
   .btn-outlined{ background:transparent; color:var(--primary); box-shadow:inset 0 0 0 1px var(--outline); }
   .btn-outlined:hover:not(:disabled){ background:rgba(63,81,181,.08); }
   .btn-text:disabled, .btn-tonal:disabled, .btn-outlined:disabled{ opacity:.38; }
@@ -299,7 +358,7 @@
   }
   .switch::after{
     content:""; position:absolute; top:50%; left:4px; width:16px; height:16px; margin-top:-8px; border-radius:50%;
-    background:var(--outline); transition:transform .3s var(--emph-dec), width .2s var(--std), height .2s var(--std), background .25s;
+    background:var(--outline); transition:transform .45s var(--spring), width .25s var(--std), height .25s var(--std), margin .25s var(--std), background .25s;
   }
   .switch[aria-checked="true"]{ background:var(--primary); border-color:var(--primary); }
   .switch[aria-checked="true"]::after{ background:#fff; width:24px; height:24px; margin-top:-12px; transform:translateX(20px); }
@@ -312,7 +371,7 @@
     max-width:min(560px, calc(100vw - 32px));
     padding:6px 8px 6px 16px; border-radius:8px; background:var(--inverse-surface); color:var(--inverse-on-surface);
     box-shadow:var(--shadow-2); font-size:14px; line-height:1.5; pointer-events:none; opacity:0;
-    transform:translate(-50%, 24px); transition:opacity .25s var(--std), transform .35s var(--emph-dec);
+    transform:translate(-50%, 24px); transition:opacity .25s var(--std), transform .5s var(--spring);
   }
   .snackbar.show{ opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
   #snackText{ min-width:0; }
@@ -320,52 +379,9 @@
   .snackbar #snackAction:hover{ background:rgba(255,255,255,.08); }
 
   /* ---------- アニメーション ---------- */
+  .app-bar{ animation:slideDown .55s var(--emph-dec) both; }
   @keyframes msgIn{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:none; } }
   @keyframes fadeUp{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:none; } }
-
-  /* ---------- 入力中：入力欄を伸ばし、モード選択を格納する ---------- */
-  .composer-inner{ gap:0; }
-  .mode-wrap{
-    flex:0 0 auto; max-width:132px; margin-right:8px; overflow:hidden;
-    transition:max-width .5s var(--emph), margin .5s var(--emph), opacity .3s var(--std), transform .45s var(--emph-dec);
-  }
-  .composer.is-typing .mode-wrap{
-    max-width:0; margin-right:0; opacity:0; transform:translateX(-16px) scale(.9); pointer-events:none;
-  }
-  .send{ margin-left:8px; }
-  .send:not(:disabled){ animation:sendIn .5s var(--spring) both; }
-
-  /* ---------- 押したときのリップル（M3 の状態レイヤー風） ---------- */
-  .icon-btn,.send,.btn-text,.btn-filled,.btn-tonal,.btn-outlined,.chip,.regen,.opt,.hist-open,.text-btn-sm,.snackbar #snackAction{
-    position:relative; overflow:hidden;
-  }
-  .ripple{
-    position:absolute; border-radius:50%; background:currentColor; opacity:.18; transform:scale(0);
-    pointer-events:none; animation:ripple .6s var(--std) forwards;
-  }
-  @keyframes ripple{ to{ transform:scale(1); opacity:0; } }
-
-  /* ---------- 動きの強化 ---------- */
-  .app-bar{ animation:slideDown .55s var(--emph-dec) both; }
-  .composer{ animation:slideUp .55s .1s var(--emph-dec) both; }
-  .msg.user .bubble{ animation:bubbleIn .5s var(--spring) both; }
-  .msg.bot .bubble{ animation:fadeUp .45s var(--emph-dec) both; }
-  .empty-icon{ animation:fadeUp .5s var(--emph-dec) both, floatY 3.4s var(--std) .5s infinite; }
-  .status-dot.loading{ animation:ring 1.4s var(--std) infinite; }
-  .chip:hover:not(:disabled){ transform:translateY(-2px); box-shadow:var(--shadow-1); }
-  .btn-filled:hover:not(:disabled),.btn-tonal:hover:not(:disabled){ transform:translateY(-1px); }
-  .switch::after{ transition:transform .45s var(--spring), width .25s var(--std), height .25s var(--std), margin .25s var(--std), background .25s; }
-  .opt .radio{ transition:border-color .25s var(--std), transform .35s var(--spring); }
-  .opt:active:not(:disabled) .radio{ transform:scale(.85); }
-  dialog{
-    transition:opacity .25s var(--std), transform .5s var(--spring),
-               overlay .5s allow-discrete, display .5s allow-discrete;
-  }
-  .snackbar{ transition:opacity .25s var(--std), transform .5s var(--spring); }
-  .hist-item{ animation:fadeUp .4s var(--emph-dec) both; animation-delay:calc(var(--i) * 40ms); }
-  .field{ transition:box-shadow .25s var(--std), background .25s var(--std); }
-  .field:focus{ background:#EFEFF7; }
-
   @keyframes bubbleIn{
     0%{ opacity:0; transform:translateY(14px) scale(.85); }
     60%{ opacity:1; transform:translateY(-2px) scale(1.02); }
@@ -376,6 +392,16 @@
   @keyframes ring{ 0%{ box-shadow:0 0 0 0 rgba(63,81,181,.5); } 100%{ box-shadow:0 0 0 10px rgba(63,81,181,0); } }
   @keyframes slideDown{ from{ opacity:0; transform:translateY(-100%); } to{ opacity:1; transform:none; } }
   @keyframes slideUp{ from{ opacity:0; transform:translateY(28px); } to{ opacity:1; transform:none; } }
+
+  /* ---------- 押したときのリップル ---------- */
+  .icon-btn,.send,.btn-text,.btn-filled,.btn-tonal,.btn-outlined,.chip,.regen,.opt,.hist-open,.text-btn-sm,.snackbar #snackAction,.notice-action{
+    position:relative; overflow:hidden;
+  }
+  .ripple{
+    position:absolute; border-radius:50%; background:currentColor; opacity:.18; transform:scale(0);
+    pointer-events:none; animation:ripple .6s var(--std) forwards;
+  }
+  @keyframes ripple{ to{ transform:scale(1); opacity:0; } }
 
   @media (prefers-reduced-motion: reduce){
     *,*::before,*::after{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
@@ -391,8 +417,6 @@
     <button id="newBtn" class="icon-btn" aria-label="新しいチャット" title="新しいチャット"><span data-icon="add"></span></button>
     <button id="settingsBtn" class="icon-btn" aria-label="設定" title="設定"><span data-icon="tune"></span></button>
   </header>
-
-  <div id="topLinear" class="linear" hidden><div id="topBar" class="linear-bar"></div></div>
 
   <div id="toolbar" class="toolbar hidden">
     <div class="model-status">
@@ -416,33 +440,40 @@
 
   <div id="composer" class="composer">
     <form id="form" class="composer-inner" autocomplete="off">
-      <div class="mode-wrap"><select id="modeSelect" class="mode-select" aria-label="応答の長さ" title="応答の長さ">
-        <option value="slim">slim</option>
-        <option value="normal">normal</option>
-        <option value="pro">pro</option>
-        <option value="max">max</option>
-      </select></div>
+      <ul id="modeMenu" class="mode-menu" role="listbox" aria-label="応答の長さ"></ul>
+      <div class="mode-wrap">
+        <button id="modeBtn" class="mode-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="応答の長さ" title="応答の長さ"><span id="modeLabel">normal</span></button>
+      </div>
       <input id="input" class="field" type="text" maxlength="1000" placeholder="英語でメッセージを入力" aria-label="メッセージ" enterkeyhint="send">
       <button id="sendBtn" class="send" type="button" aria-label="送信" disabled><span data-icon="send"></span></button>
     </form>
   </div>
 </div>
 
-<!-- 履歴ドロワー -->
-<dialog id="drawer" class="drawer" aria-labelledby="drawerTitle">
+<!-- ダウンロード通知 -->
+<div id="dlNotice" class="notice" role="status" aria-hidden="true">
+  <div class="notice-main">
+    <span id="noticeTitle" class="notice-title"></span>
+    <div class="linear"><div id="noticeBar" class="linear-bar"></div></div>
+  </div>
+  <button id="noticeAction" class="notice-action">中止</button>
+</div>
+
+<!-- 履歴サイドバー -->
+<div id="scrim" class="scrim"></div>
+<aside id="drawer" class="drawer" aria-labelledby="drawerTitle" aria-hidden="true">
   <div class="dlg">
     <div class="dlg-head">
       <h2 id="drawerTitle">チャット履歴</h2>
-      <button class="icon-btn small" data-close aria-label="閉じる"><span data-icon="close"></span></button>
+      <button id="drawerClose" class="icon-btn small" aria-label="閉じる"><span data-icon="close"></span></button>
     </div>
     <button id="drawerNew" class="btn-tonal btn-block"><span data-icon="add"></span>新しいチャット</button>
-    <p class="note">会話はこのブラウザの中にだけ保存されます。</p>
     <ul id="history" class="history"></ul>
     <div class="dlg-actions">
       <button id="clearAll" class="btn-text danger">すべての履歴を削除</button>
     </div>
   </div>
-</dialog>
+</aside>
 
 <!-- 設定 -->
 <dialog id="settingsDlg" class="sheet" aria-labelledby="settingsTitle">
@@ -621,15 +652,17 @@ const sleep = (ms, signal) => new Promise((res, rej) => {
 const abortError = () => new DOMException("Aborted", "AbortError");
 
 // ====== 要素 ======
-const thread = $("thread"), messagesEl = $("messages"), chipsEl = $("chips"), modeSelect = $("modeSelect");
+const thread = $("thread"), messagesEl = $("messages"), chipsEl = $("chips");
+const modeBtn = $("modeBtn"), modeLabel = $("modeLabel"), modeMenu = $("modeMenu");
 const input = $("input"), sendBtn = $("sendBtn"), newBtn = $("newBtn"), toolbar = $("toolbar");
 const loadDlg = $("loadDlg");
-const appBar = $("appBar"), topLinear = $("topLinear"), topBar = $("topBar");
+const appBar = $("appBar");
 const statusDot = $("statusDot"), statusText = $("statusText"), statusAction = $("statusAction");
-const drawer = $("drawer"), historyEl = $("history");
+const notice = $("dlNotice"), noticeTitle = $("noticeTitle"), noticeBar = $("noticeBar"), noticeAction = $("noticeAction");
+const drawerEl = $("drawer"), scrimEl = $("scrim"), drawerClose = $("drawerClose"), historyEl = $("history");
 const settingsDlg = $("settingsDlg"), autoSwitch = $("autoSwitch"), specText = $("specText");
 const devicesEl = $("devices"), modelsEl = $("models"), storageText = $("storageText"), installBtn = $("installBtn");
-const modelDlg = $("modelDlg"), dlDesc = $("dlDesc"), dlLinear = $("dlLinear"), dlBar = $("dlBar"), dlText = $("dlText"), dlAction = $("dlAction");
+const modelDlg = $("modelDlg"), dlDesc = $("dlDesc"), dlBar = $("dlBar"), dlText = $("dlText"), dlAction = $("dlAction");
 const confirmDlg = $("confirmDlg"), confirmTitle = $("confirmTitle"), confirmBody = $("confirmBody"), confirmOk = $("confirmOk");
 const snack = $("snackbar"), snackText = $("snackText"), snackAction = $("snackAction");
 
@@ -781,13 +814,43 @@ function buildChips() {
   });
 }
 
-// ====== 描画：モード・状態 ======
+// ====== 描画：応答の長さ（独自プルダウン） ======
 function buildModes() {
-  modeSelect.addEventListener("change", () => setMode(modeSelect.value));
+  Object.entries(MODE_LABELS).forEach(([key, label], i) => {
+    const li = el("li", "", label);
+    li.setAttribute("role", "option");
+    li.dataset.value = key;
+    li.style.setProperty("--i", i);
+    modeMenu.append(li);
+  });
+  modeBtn.addEventListener("click", () => {
+    if (modeMenu.classList.contains("open")) closeModeMenu();
+    else openModeMenu();
+  });
+  modeMenu.addEventListener("click", e => {
+    const li = e.target.closest("li[data-value]");
+    if (!li) return;
+    closeModeMenu();
+    setMode(li.dataset.value);
+  });
+  document.addEventListener("pointerdown", e => {
+    if (!e.target.closest?.("#modeBtn,#modeMenu")) closeModeMenu();
+  });
+}
+function openModeMenu() {
+  if (busy) return;
+  modeMenu.classList.add("open");
+  modeBtn.setAttribute("aria-expanded", "true");
+}
+function closeModeMenu() {
+  modeMenu.classList.remove("open");
+  modeBtn.setAttribute("aria-expanded", "false");
 }
 function renderModes() {
-  modeSelect.value = store.mode;
-  modeSelect.disabled = busy;
+  modeLabel.textContent = store.mode;
+  modeBtn.disabled = busy;
+  [...modeMenu.children].forEach(li => li.setAttribute("aria-selected", String(li.dataset.value === store.mode)));
+  if (busy) closeModeMenu();
 }
 function setMode(key) {
   if (busy || store.mode === key) return;
@@ -810,15 +873,16 @@ const cached = {};
 const dl = { active: null, dialogKey: null, ctrl: null, files: [], error: "", errorKey: null, queue: [] };
 const sigNow = () => `${store.settings.model}|${store.settings.device}`;
 
+// ====== 描画：状態・通知 ======
 function renderStatus() {
   const key = store.settings.model;
-  let kind = "idle", text = "読み込み待ち", action = null;
+  let kind = "idle", text = "", action = null;
   if (!("caches" in window)) {
     kind = "error"; text = "このブラウザは未対応です";
   } else if (busy) {
     kind = "busy"; text = "生成中…";
   } else if (dl.active === key) {
-    kind = "loading"; text = `ダウンロード中 ${Math.round(dlProgress() * 100)}%`;
+    kind = "ready";          // ダウンロード中は上部の通知で表示するので、ここは隠す
   } else if (modelState === "loading") {
     kind = "loading"; text = "モデルを読み込み中…";
   } else if (modelState === "ready") {
@@ -827,8 +891,7 @@ function renderStatus() {
     kind = "error"; text = "読み込みに失敗しました";
     action = { label: "再試行", run: startModelLoad };
   } else if (!cached[key]) {
-    kind = "warn"; text = "モデルが未ダウンロードです";
-    action = { label: "ダウンロード", run: () => openModelDialog(key) };
+    kind = "warn"; text = "ダウンロードしないと使用できません";
   }
   statusDot.className = `status-dot ${kind}`;
   statusText.textContent = text;
@@ -837,12 +900,16 @@ function renderStatus() {
   if (action) { statusAction.textContent = action.label; statusAction.onclick = action.run; }
 }
 
-function renderTopLinear() {
-  const showDl = !!dl.active, showLoad = modelState === "loading";
-  topLinear.hidden = !(showDl || showLoad);
-  topLinear.classList.toggle("indeterminate", !showDl);
-  topBar.style.width = showDl ? Math.round(dlProgress() * 100) + "%" : "";
+function renderNotice() {
+  const key = dl.active;
+  notice.classList.toggle("show", !!key);
+  notice.setAttribute("aria-hidden", String(!key));
+  if (!key) return;
+  const pct = Math.round(dlProgress() * 100);
+  noticeTitle.textContent = `${MODELS[key].label} をダウンロード中 · ${pct}%`;
+  noticeBar.style.width = pct + "%";
 }
+noticeAction.onclick = () => dl.ctrl?.abort();
 
 function renderSendState() {
   const ready = modelState === "ready";
@@ -856,7 +923,7 @@ function renderSendState() {
 function renderAll() {
   renderModes();
   renderStatus();
-  renderTopLinear();
+  renderNotice();
   renderSendState();
   if (settingsDlg.open) renderSettings();
   if (modelDlg.open) renderDownloadUI();
@@ -883,6 +950,7 @@ function specLine() {
 }
 
 // ====== 推論ワーカー ======
+let worker = null;
 function startModelLoad() {
   if (busy) return;
   const key = store.settings.model, m = MODELS[key];
@@ -912,7 +980,6 @@ function startModelLoad() {
     threads: crossOriginIsolated ? Math.min(probe().cores, 4) : 1,
   });
 }
-let worker = null;
 
 function onWorkerMessage(e) {
   const d = e.data;
@@ -1208,7 +1275,7 @@ function renderDownloadUI() {
     dlText.textContent = "";
     dlAction.textContent = "ダウンロード";
   }
-  renderTopLinear();
+  renderNotice();
   renderStatus();
   if (settingsDlg.open) renderSettings();
 }
@@ -1364,7 +1431,7 @@ $("settingsBtn").onclick = () => {
   settingsDlg.showModal();
 };
 
-// ====== 履歴（ドロワー） ======
+// ====== 履歴（サイドバー） ======
 function renderHistory() {
   historyEl.replaceChildren();
   if (!store.chats.length) {
@@ -1385,14 +1452,28 @@ function renderHistory() {
     historyEl.append(li);
   });
 }
-$("menuBtn").onclick = () => { renderHistory(); drawer.showModal(); };
+function openDrawer() {
+  renderHistory();
+  drawerEl.classList.add("open");
+  scrimEl.classList.add("show");
+  drawerEl.setAttribute("aria-hidden", "false");
+}
+function closeDrawer() {
+  if (!drawerEl.classList.contains("open")) return;
+  drawerEl.classList.remove("open");
+  scrimEl.classList.remove("show");
+  drawerEl.setAttribute("aria-hidden", "true");
+}
+$("menuBtn").onclick = openDrawer;
+drawerClose.onclick = closeDrawer;
+scrimEl.onclick = closeDrawer;
 
 function switchChat(id) {
   if (busy) return;
   store.activeId = id;
   save();
   renderThread();
-  drawer.close();
+  closeDrawer();
 }
 async function removeChat(id) {
   if (busy) return;
@@ -1416,7 +1497,7 @@ $("clearAll").onclick = async () => {
   renderHistory();
 };
 
-// ====== 新規・書き出し ======
+// ====== 新規 ======
 function newChat() {
   if (busy) return;
   store.activeId = null;
@@ -1425,8 +1506,7 @@ function newChat() {
   input.focus();
 }
 newBtn.onclick = newChat;
-$("drawerNew").onclick = () => { newChat(); drawer.close(); };
-
+$("drawerNew").onclick = () => { newChat(); closeDrawer(); };
 
 // ====== 入力 ======
 input.addEventListener("input", renderSendState);
@@ -1438,9 +1518,16 @@ $("form").addEventListener("submit", e => e.preventDefault());
 
 thread.addEventListener("scroll", () => appBar.classList.toggle("elevated", thread.scrollTop > 2), { passive: true });
 
+// Esc で開いているメニューやサイドバーを閉じる
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  closeModeMenu();
+  closeDrawer();
+});
+
 // ====== 押下リップル ======
 document.addEventListener("pointerdown", e => {
-  const t = e.target.closest?.(".icon-btn,.send,.btn-text,.btn-filled,.btn-tonal,.btn-outlined,.chip,.regen,.opt,.hist-open,.text-btn-sm");
+  const t = e.target.closest?.(".icon-btn,.send,.btn-text,.btn-filled,.btn-tonal,.btn-outlined,.chip,.regen,.opt,.hist-open,.text-btn-sm,.notice-action");
   if (!t || t.disabled) return;
   const r = t.getBoundingClientRect();
   const size = Math.max(r.width, r.height) * 2.2;
